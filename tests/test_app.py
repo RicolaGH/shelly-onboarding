@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import json
 import os
 import sys
@@ -71,6 +72,91 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
         self.app.ws = AsyncMock(return_value=[dict(platform="mqtt",unique_id=discovery(INFO,PLAN,"homeassistant",CONFIG,"192.168.1.5")[1],
                                                   device_id="test",entity_id="switch.stern")])
         self.app.service = AsyncMock()
+
+    async def test_supported_device_workflows(self):
+        cases = [
+            ("shelly2pmg4", "switch", ("switch:0", "switch:1")),
+            ("shelly2pmg4", "cover", ("cover:0",)),
+            ("shellyprodm1pm", "", ("light:0",)),
+            ("shellyprodm2pm", "", ("light:0", "light:1")),
+            ("shellyplussmoke", "", ("smoke:0", "devicepower:0")),
+        ]
+        domains = {"smoke": "binary_sensor", "devicepower": "sensor"}
+        for model, profile, channels in cases:
+            with self.subTest(model=model, profile=profile):
+                smoke = model == "shellyplussmoke"
+                plan = dict(PLAN, tls="off", profile=profile, channel_0="Kanal eins", channel_1="Kanal zwei")
+                info = dict(INFO, id=model+"-"+MAC, app=model, model=model)
+                config = copy.deepcopy(CONFIG)
+                config["sys"]["device"]["fw_id"] = "20260901-123456/2.0.0-test"
+                config["sys"]["device"]["profile"] = "switch" if profile else None
+                initial = ("switch:0", "switch:1") if profile == "cover" else channels
+                config.pop("switch:0", None)
+                config.update({key: {"id": int(key[-1]), "name": None} for key in initial})
+                methods = []
+                job = dict(mac=MAC, ap=None, ip="192.168.1.12", step="Firmware", error="", entity="", plan=plan)
+                present = False
+
+                async def rpc(ip, method, params=None):
+                    methods.append(method)
+                    if method == "Shelly.GetDeviceInfo":
+                        return info
+                    if method == "Shelly.GetConfig":
+                        return config
+                    if method == "Shelly.SetProfile":
+                        self.assertEqual(params, {"name": "cover"})
+                        for key in initial:
+                            config.pop(key)
+                        config["cover:0"] = {"id": 0, "name": None}
+                        config["sys"]["device"]["profile"] = "cover"
+                    if method == "MQTT.GetStatus":
+                        return {"connected": True}
+                    if method == "Shelly.GetStatus":
+                        return {"mqtt": {"connected": True}}
+                    if method == "MQTT.SetConfig" and smoke:
+                        self.assertFalse(params["config"]["enable_control"])
+                        return {"restart_required": True}
+                    return {}
+
+                async def ws(method, **params):
+                    if method == "config/entity_registry/list":
+                        return [
+                            {"unique_id": unique, "device_id": "test", "platform": "mqtt",
+                             "entity_id": domains.get(key.split(":")[0], key.split(":")[0]) + ".test_" + key[-1]}
+                            for key, unique in job["primary"].items()
+                        ]
+                    return {}
+
+                async def ha(path):
+                    if path.startswith("core/api/states/sensor."):
+                        return {"state": "73" if present else "unknown"}
+                    return {"state": "off"}
+
+                self.app.rpc = AsyncMock(side_effect=rpc)
+                self.app.ws = AsyncMock(side_effect=ws)
+                self.app.call = AsyncMock(side_effect=ha)
+                self.app.service.reset_mock()
+                with patch("app.asyncio.sleep", new=AsyncMock()):
+                    await self.app.run(job)
+                    if smoke:
+                        self.assertEqual(job["step"], "Discovery", job["error"])
+                        self.assertIn("aufwecken", job["error"])
+                        self.assertNotIn("Shelly.CheckForUpdate", methods)
+                        self.assertNotIn("Shelly.GetStatus", methods)
+                        self.assertTrue(all(call.args[2]["retain"] for call in self.app.service.await_args_list))
+                        self.assertFalse(any("/button/" in call.args[2]["topic"] for call in self.app.service.await_args_list))
+                        present = True
+                        methods.clear()
+                        await self.app.run(job)
+                        self.assertEqual(methods, [])
+                self.assertEqual(job["step"], "Fertig", job["error"])
+                self.assertEqual(tuple(job["entities"]), channels)
+                self.assertNotIn("WiFi.SetConfig", methods)
+                if profile == "cover":
+                    self.assertLess(methods.index("Shelly.SetProfile"), methods.index("Cover.SetConfig"))
+                    self.assertNotIn("Cover.Calibrate", methods)
+                if model == "shellyprodm2pm":
+                    self.assertEqual(methods.count("Light.SetConfig"), 2)
 
     async def test_first_setup(self):
         async def rpc(ip,method,params=None):

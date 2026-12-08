@@ -11,7 +11,7 @@ from urllib.parse import quote, urlsplit
 
 import aiohttp
 from aiohttp import web
-from logic import discovery, extend, local_ip, plan_fields, plug, radio
+from logic import discovery, extend, local_ip, plan_fields, device_mac, device_family, device_channels, radio
 from logic import PLUG_UI, SWITCH_PROTECTION, compatible_settings, setting_values, template_settings
 
 ROOT = Path("/data")
@@ -170,7 +170,9 @@ class Assistant:
                 host = local_ip(host)
             except ValueError:
                 host = ""
-            switches = [e["entity_id"] for e in entities if e.get("device_id") == d["id"] and e["entity_id"].startswith("switch.") and not e.get("disabled_by")]
+            reference_entities = [e["entity_id"] for e in entities if e.get("device_id") == d["id"]
+                                  and e["entity_id"].split(".")[0] in ("switch", "light", "cover", "binary_sensor", "sensor")
+                                  and not e.get("disabled_by")]
             macs = [v.replace(":","").lower() for k,v in d.get("connections",[]) if k=="mac"]
             for _, value in d.get("identifiers", []):
                 match = re.search(r"([a-f\d]{12})$",value,re.I)
@@ -186,7 +188,7 @@ class Assistant:
                         macs.append(match[1].lower())
                         break
             sources.append(dict(identifiers=identifiers,id=d["id"], name=d.get("name_by_user") or d.get("name"), model=d.get("model"),
-                                ip=host, switches=switches, macs=macs, area=d.get("area_id")))
+                                ip=host, entities=reference_entities, macs=macs, area=d.get("area_id")))
         return dict(sources=sources,areas=areas,labels=labels)
 
     async def template(self, data):
@@ -195,11 +197,12 @@ class Assistant:
             raise ValueError("Vorlage ist nicht mehr registriert.")
         ip = local_ip(data["ip"] or src["ip"])
         info = await self.rpc(ip,"Shelly.GetDeviceInfo")
-        mac = plug(info)
+        mac = device_mac(info)
         if mac not in src["macs"]:
             raise ValueError("Die Geräteidentität passt nicht zur gewählten HA-Vorlage.")
         config = await self.rpc(ip,"Shelly.GetConfig",auth=True)
-        if not any(PLUG_UI.fullmatch(key) for key in config):
+        family = device_family(info)
+        if family == "plug" and not any(PLUG_UI.fullmatch(key) for key in config):
             # Some firmware versions expose the LED component via its own getter.
             for method in (await self.rpc(ip, "Shelly.ListMethods", auth=True)).get("methods", []):
                 namespace, _, action = method.partition(".")
@@ -207,8 +210,8 @@ class Assistant:
                     config[namespace.lower()] = await self.rpc(ip, method, auth=True)
         settings, skipped = template_settings(config)
         mqtt = config["mqtt"]
-        return dict(ssid=config["wifi"]["sta"]["ssid"],broker=mqtt.get("server"),user=mqtt.get("user"),
-                    tls=mqtt.get("ssl_ca") or "off", initial_state=config["switch:0"]["initial_state"],
+        return dict(ssid=(config.get("wifi", {}).get("sta") or {}).get("ssid"),broker=mqtt.get("server"),user=mqtt.get("user"),
+                    tls=mqtt.get("ssl_ca") or "off", initial_state=config.get("switch:0", {}).get("initial_state"), family=family,
                     area=src["area"], source_topic=mqtt.get("topic_prefix") or info["id"],
                     settings=settings, skipped=skipped, model=info.get("model"))
 
@@ -219,12 +222,12 @@ class Assistant:
         restart = False
         for key, entry in template["settings"].items():
             namespace = entry["method"]
-            params = {"id": 0} if key == "switch:0" else {}
+            params = {"id": int(key.split(":")[1])} if ":" in key else {}
             source = entry["config"]
             try:
                 current = await self.rpc(ip, namespace + ".GetConfig", params)
                 selected = compatible_settings(source, current)
-                if key == "switch:0" and (not template["model"] or template["model"] != info.get("model")):
+                if key.startswith("switch:") and (not template["model"] or template["model"] != info.get("model")):
                     selected = {field: value for field, value in selected.items() if field not in SWITCH_PROTECTION}
                 unavailable = sorted(setting_values(source, key).keys() - setting_values(selected, key).keys())
                 warnings.extend(f"{path}: vom Zielgerät nicht übernommen." for path in unavailable)
@@ -254,7 +257,7 @@ class Assistant:
 
     async def identify(self, ip, expected):
         info = await self.rpc(ip, "Shelly.GetDeviceInfo")
-        if plug(info) != expected:
+        if device_mac(info) != expected:
             raise ValueError("MAC stimmt nicht mit dem ausgewählten Plug überein.")
         return info
 
@@ -286,8 +289,8 @@ class Assistant:
                         "enabled":True,"wifi":{"ssid":job["ap"],"auth":"open","mode":"infrastructure"},
                         "ipv4":{"method":"static","address":["192.168.33.2/24"]},"ipv6":{"method":"disabled"}})
                     info = await self.wait_ip(dict(ip=AP,mac=job["mac"]), 8)
-                    if "switch:0" not in await self.rpc(AP,"Shelly.GetConfig"):
-                        raise ValueError("Dieser Plug besitzt keinen schaltbaren Ausgang.")
+                    job["family"] = device_family(info)
+                    device_channels(job["family"], await self.rpc(AP, "Shelly.GetConfig"))
                     await self.rpc(AP,"WiFi.SetConfig",{"config":{"sta":{"enable":True,"ssid":p["ssid"],
                                    "pass":opt["wifi_password"],"ipv4mode":"dhcp"}}})
                     for _ in range(30):
@@ -305,11 +308,17 @@ class Assistant:
                         raise ValueError("Keine DHCP-Adresse erhalten. WLAN-Profil prüfen oder mit Ziel-IP fortsetzen.")
                 finally:
                     await self.release_radio()
-            info = await self.wait_ip(job)
             ip = job["ip"]
+            smoke_pending = job["step"] == "Discovery" and job.get("family") == "shellyplussmoke" and job.get("primary")
+            if not smoke_pending:
+                info = await self.wait_ip(job, 8 if job.get("family") == "shellyplussmoke" else 45)
+                job["family"] = device_family(info)
+            family = job["family"]
+            smoke = family == "shellyplussmoke"
+            if job["step"] == "Firmware" and smoke:
+                self.phase(job, "MQTT")
             if job["step"] == "Firmware":
-                if "switch:0" not in await self.rpc(ip,"Shelly.GetConfig"):
-                    raise ValueError("Dieser Plug besitzt keinen schaltbaren Ausgang.")
+                device_channels(family, await self.rpc(ip, "Shelly.GetConfig"))
                 attempted_versions = set()
                 while update := (await self.firmware_rpc(job, "Shelly.CheckForUpdate")).get("stable"):
                     version = update.get("version")
@@ -336,6 +345,24 @@ class Assistant:
                 job.pop("progress", None)
                 self.phase(job,"MQTT")
             if job["step"] == "MQTT":
+                config = await self.rpc(ip, "Shelly.GetConfig")
+                profile = p.get("profile")
+                if family == "shelly2pmg4" and profile and device_channels(family, config)[0].split(":")[0] != profile:
+                    await self.rpc(ip, "Shelly.SetProfile", {"name": profile})
+                    job["progress"] = "Warte auf Neustart nach Profilwechsel …"
+                    await asyncio.sleep(10)
+                    for _ in range(20):
+                        try:
+                            info = await self.identify(ip, job["mac"])
+                            config = await self.rpc(ip, "Shelly.GetConfig")
+                            device_channels(family, config, profile)
+                            break
+                        except (ValueError, TimeoutError, aiohttp.ClientError):
+                            await asyncio.sleep(3)
+                    else:
+                        raise ValueError("2PM-Profil konnte nach dem Neustart nicht bestätigt werden.")
+                    job.pop("progress", None)
+                channels = device_channels(family, config)
                 restart, expected, warnings = False, [], []
                 if "template" in job:
                     restart, expected, warnings = await self.apply_template_settings(job, info)
@@ -344,65 +371,114 @@ class Assistant:
                     for offset in range(0,len(cert),1000):
                         await self.rpc(ip,"Shelly.PutUserCA",{"data":cert[offset:offset+1000],"append":bool(offset)})
                 await self.rpc(ip,"Sys.SetConfig",{"config":{"device":{"name":p["name"]}}})
-                await self.rpc(ip,"Switch.SetConfig",{"id":0,"config":{"initial_state":p["initial_state"]}})
+                for channel in channels:
+                    component, index = channel.split(":")
+                    if component not in ("switch", "light", "cover"):
+                        continue
+                    values = {}
+                    if component == "switch":
+                        values["initial_state"] = p["initial_state"]
+                    if name := p.get("channel_" + index):
+                        values["name"] = name
+                    if values:
+                        result = await self.rpc(ip, component.title() + ".SetConfig", {"id": int(index), "config": values})
+                        restart |= bool((result or {}).get("restart_required"))
+                if smoke and job.get("ap"):
+                    await self.rpc(ip, "WiFi.SetConfig", {"config": {"ap": {"enable": False}}})
                 res = await self.rpc(ip,"MQTT.SetConfig",{"config":{"enable":True,"server":p["broker"],
                     "user":p["user"] or None,"pass":opt["mqtt_password"],"ssl_ca":None if p["tls"]=="off" else p["tls"],
-                    "topic_prefix":p["topic"],"client_id":info["id"],"enable_control":True,"enable_rpc":True,"rpc_ntf":True,"status_ntf":True}})
-                if restart or res.get("restart_required"):
+                    "topic_prefix":p["topic"],"client_id":info["id"],"enable_control":not smoke,"enable_rpc":True,"rpc_ntf":True,"status_ntf":True}})
+                if smoke:
+                    config = await self.rpc(ip, "Shelly.GetConfig")
+                    await self.publish_discovery(job, info, config)
+                    if "template" in job:
+                        job["template_confirmed"] = await self.verify_template_settings(ip, expected, warnings)
+                        job["template_warnings"] = warnings
+                    if restart or res.get("restart_required"):
+                        await self.rpc(ip, "Shelly.Reboot")
+                    self.phase(job, "Discovery")
+                elif restart or res.get("restart_required"):
                     await self.rpc(ip,"Shelly.Reboot")
                     await asyncio.sleep(7)
-                for _ in range(25):
-                    try:
-                        await self.identify(ip,job["mac"])
-                        if (await self.rpc(ip,"MQTT.GetStatus")).get("connected"):
-                            break
-                    except (aiohttp.ClientError,ValueError,TimeoutError):
-                        pass
-                    await asyncio.sleep(2)
-                else:
-                    raise ValueError("Keine Brokerverbindung. DNS, TLS, Zugang und ACL prüfen.")
-                if "template" in job:
-                    job["template_confirmed"] = await self.verify_template_settings(ip, expected, warnings)
-                    job["template_warnings"] = warnings
-                self.phase(job,"Discovery")
+                if not smoke:
+                    for _ in range(25):
+                        try:
+                            await self.identify(ip,job["mac"])
+                            if (await self.rpc(ip,"MQTT.GetStatus")).get("connected"):
+                                break
+                        except (aiohttp.ClientError,ValueError,TimeoutError):
+                            pass
+                        await asyncio.sleep(2)
+                    else:
+                        raise ValueError("Keine Brokerverbindung. DNS, TLS, Zugang und ACL prüfen.")
+                    if "template" in job:
+                        job["template_confirmed"] = await self.verify_template_settings(ip, expected, warnings)
+                        job["template_warnings"] = warnings
+                    self.phase(job,"Discovery")
             if job["step"]=="Discovery":
-                config = await self.rpc(ip,"Shelly.GetConfig")
-                messages, unique = discovery(info,p,opt["discovery_prefix"],config,ip)
-                async def publish(topic, payload, retain=False):
-                    await self.service("mqtt","publish",dict(topic=topic,payload=payload,retain=retain,qos=1))
-                for message in messages:
-                    await publish(message["topic"],json.dumps(message["payload"]),True)
-                job["entities_published"] = len(messages)
+                if not smoke or not job.get("primary"):
+                    await self.publish_discovery(job, info, await self.rpc(ip, "Shelly.GetConfig"))
+                if smoke:
+                    job["progress"] = "Warte auf Rauch- und Batteriestatus per MQTT. Bei Bedarf Melder erneut aufwecken."
+                primary = job["primary"]
                 for _ in range(20):
                     await asyncio.sleep(2)
-                    await self.refresh_status(job)
+                    if not smoke:
+                        await self.refresh_status(job)
                     entities = await self.ws("config/entity_registry/list")
-                    entity = next((e for e in entities if e["platform"]=="mqtt" and e.get("unique_id")==unique),None)
-                    if entity:
-                        state = await self.call("core/api/states/"+entity["entity_id"])
-                        if state.get("state") in ("on","off"):
-                            if p["area"]:
-                                await self.ws("config/device_registry/update",device_id=entity["device_id"],area_id=p["area"])
-                            if job.get("ap"):
-                                await self.identify(ip,job["mac"])
-                                await self.rpc(ip,"WiFi.SetConfig",{"config":{"ap":{"enable":False}}})
-                            job["entity"] = entity["entity_id"]
-                            job["completed_at"] = time()
-                            self.phase(job,"Fertig")
-                            break
+                    by_unique = {entity["unique_id"]: entity for entity in entities if entity["platform"] == "mqtt"}
+                    if not all(unique in by_unique for unique in primary.values()):
+                        continue
+                    registered = {channel: by_unique[unique] for channel, unique in primary.items()}
+                    states = await asyncio.gather(*(self.call("core/api/states/" + e["entity_id"]) for e in registered.values()))
+                    if any(state.get("state") in (None, "unknown", "unavailable") for state in states):
+                        continue
+                    device_ids = {entity["device_id"] for entity in registered.values()}
+                    if len(device_ids) != 1 or None in device_ids:
+                        raise ValueError("Primärentitäten müssen zum selben HA-Gerät gehören.")
+                    if p["area"]:
+                        await self.ws("config/device_registry/update",device_id=device_ids.pop(),area_id=p["area"])
+                    if job.get("ap") and not smoke:
+                        await self.identify(ip,job["mac"])
+                        await self.rpc(ip,"WiFi.SetConfig",{"config":{"ap":{"enable":False}}})
+                    job["entities"] = {channel: entity["entity_id"] for channel, entity in registered.items()}
+                    job["entity"] = next(iter(job["entities"].values()))
+                    job["completed_at"] = time()
+                    job.pop("progress", None)
+                    self.phase(job,"Fertig")
+                    break
                 else:
-                    raise ValueError("MQTT-Schalter in HA noch nicht verfügbar. Discovery-Präfix und ACL prüfen.")
+                    if smoke:
+                        raise ValueError("Kein Rauch- und Batteriestatus per MQTT. Melder erneut aufwecken und Fortsetzen wählen.")
+                    raise ValueError("Nicht alle MQTT-Kanäle in HA verfügbar. Discovery-Präfix und ACL prüfen.")
         except Exception as e:
             job.pop("progress", None)
             job["error"] = str(e) or type(e).__name__
+            if job.get("family") == "shellyplussmoke" and job["step"] != "Discovery":
+                job["error"] += " Melder bei Bedarf erneut aufwecken und Fortsetzen wählen."
             self.save()
+
+    async def publish_discovery(self, job, info, config):
+        p = job["plan"]
+        messages, primary = discovery(info, p, self.options["discovery_prefix"], config, job["ip"], multi=True)
+        for message in messages:
+            await self.service("mqtt", "publish", dict(
+                topic=message["topic"], payload=json.dumps(message["payload"]), retain=True, qos=1))
+        job.update(primary=primary, entities_published=len(messages))
+        self.save()
 
     async def refresh_status(self,job):
         info = await self.identify(job["ip"],job["mac"])
         status = await self.rpc(job["ip"],"Shelly.GetStatus")
         status.setdefault("sys",{})["installed_version"] = info.get("ver","")
         topic = job["plan"]["topic"]
-        updates = [("/status/rpc",json.dumps(status)),("/command/switch:0","status_update")]
+        updates = [("/status/rpc", json.dumps(status))]
+        if job.get("family", "plug") == "plug":
+            updates.append(("/command/switch:0", "status_update"))
+        else:
+            for channel, value in status.items():
+                if channel.split(":")[0] in ("switch", "light", "cover", "input") and isinstance(value, dict):
+                    updates.append(("/status/" + channel, json.dumps(value)))
         if (status.get("mqtt") or {}).get("connected"):
             updates.append(("/online","true"))
         updates.append(("/status/sys",json.dumps(status["sys"])))
@@ -412,7 +488,7 @@ class Assistant:
     async def monitor(self):
         while True:
             for job in list(self.db["jobs"].values()):
-                if job["step"]=="Fertig":
+                if job["step"]=="Fertig" and job.get("family") != "shellyplussmoke":
                     try:
                         await self.refresh_status(job)
                     except (ValueError,TimeoutError,aiohttp.ClientError):
@@ -421,10 +497,11 @@ class Assistant:
 
     async def effects(self, data, job):
         old = data["old"]
+        new = self.target_entity(data, job)
         inventory = await self.inventory()
-        source = next((s for s in inventory["sources"] if old in s["switches"]),None)
-        if not source or old == job["entity"]:
-            raise ValueError("Anderen Referenzschalter auswählen.")
+        source = next((s for s in inventory["sources"] if old in s.get("entities", s.get("switches", []))),None)
+        if not source or old in job.get("entities", {"primary": job["entity"]}).values() or old.split(".")[0] != new.split(".")[0]:
+            raise ValueError("Andere Referenzentität desselben Typs auswählen.")
         requested = data.get("apply_all")
         if requested is None:
             requested = {data["apply"]: data.get("digest")} if data.get("apply") else {}
@@ -451,7 +528,7 @@ class Assistant:
             raw = json.dumps(cfg)
             if old not in raw and source["id"] not in raw:
                 continue
-            updated, changes = extend(cfg, old, job["entity"])
+            updated, changes = extend(cfg, old, new)
             digest = hashlib.sha256(raw.encode()).hexdigest()
             refs.append(dict(path=path,name=state["entity_id"],changes=changes,digest=digest))
             if path in requested:
@@ -469,6 +546,9 @@ class Assistant:
                 if await self.call(path) != before:
                     raise ValueError("Konfiguration wurde seit der Vorschau geändert.")
                 backup_id = job["mac"] + ":" + entity
+                previous = self.db["backups"].get(backup_id)
+                if previous and previous["after"] == before:
+                    before = previous["before"]
                 self.db["backups"][backup_id] = {"path": path, "before": before, "after": after}
                 self.save()
                 await self.call(path, after)
@@ -477,6 +557,12 @@ class Assistant:
             else:
                 saved.append(entity)
         return dict(saved=saved, failed=failed)
+
+    def target_entity(self, data, job):
+        entity = data.get("target") or job["entity"]
+        if entity not in job.get("entities", {"primary": job["entity"]}).values():
+            raise ValueError("Entität gehört nicht zu diesem Gerät.")
+        return entity
 
     async def action(self, action, d):
         jobs = self.db["jobs"]
@@ -489,6 +575,12 @@ class Assistant:
                         backups=list(self.db["backups"]),profile={k:self.options[k] for k in ("ssid","broker","tls","mqtt_user")})
         if action=="inventory":
             return await self.inventory()
+        if action=="device":
+            ip = local_ip(d["ip"])
+            info = await self.identify(ip, d["mac"])
+            family = device_family(info)
+            channels = device_channels(family, await self.rpc(ip, "Shelly.GetConfig"))
+            return dict(family=family, model=info.get("model"), channels=channels)
         if action=="template":
             template = await self.template(d)
             settings = template.pop("settings")
@@ -520,16 +612,20 @@ class Assistant:
                 if ap not in self.aps or not FACTORY.fullmatch(ap):
                     raise ValueError("Werks-WLAN erneut suchen.")
                 mac = FACTORY.fullmatch(ap)[1].lower()
+                family = ap.lower().rsplit("-", 1)[0]
                 step, ip = "WLAN", None
             else:
                 ip = local_ip(d["ip"])
                 info = await self.rpc(ip,"Shelly.GetDeviceInfo")
-                mac, step = plug(info),"Firmware"
+                mac, step = device_mac(info),"Firmware"
+                family = device_family(info)
                 if d.get("expected","").lower()!=mac:
                     raise ValueError("MAC für die manuelle Inbetriebnahme stimmt nicht überein.")
             if mac in jobs:
                 raise ValueError("Vorgang existiert bereits. Bitte fortsetzen.")
-            if p["broker"] != self.options["broker"] or p["ssid"] != self.options["ssid"] or p["user"] != self.options["mqtt_user"]:
+            if family == "shelly2pmg4" and not p.get("profile"):
+                raise ValueError("Für den Shelly 2PM Gen4 zuerst das Schalter- oder Rolloprofil auswählen.")
+            if p["broker"] != self.options["broker"] or (ap and p["ssid"] != self.options["ssid"]) or p["user"] != self.options["mqtt_user"]:
                 raise ValueError("Zugangsdaten gehören zum lokalen Profil. SSID, Broker und Benutzer zuerst in der App-Konfiguration anpassen.")
             if p["tls"] != self.options["tls"]:
                 raise ValueError("TLS-Modus muss zum lokalen Profil passen.")
@@ -549,7 +645,7 @@ class Assistant:
             root_id = "dms_"+hashlib.sha256(p["topic"].encode()).hexdigest()[:20]
             if any(mac in s["macs"] or root_id in s["identifiers"] for s in inv["sources"]):
                 raise ValueError("Dieser Plug ist bereits in HA registriert.")
-            job = dict(mac=mac,ip=ip,ap=ap,plan=p,step=step,error="",entity="")
+            job = dict(mac=mac,ip=ip,ap=ap,plan=p,step=step,error="",entity="",family=family)
             if template is not None:
                 job["template"] = {"settings": template["settings"], "model": template["model"]}
                 job["template_skipped"] = template["skipped"]
@@ -574,7 +670,8 @@ class Assistant:
                 raise ValueError("Discovery zuerst abschließen.")
             if action=="effects":
                 return await self.effects(d,job)
-            ent = next(e for e in await self.ws("config/entity_registry/list") if e["entity_id"]==job["entity"])
+            target = self.target_entity(d, job)
+            ent = next(e for e in await self.ws("config/entity_registry/list") if e["entity_id"]==target)
             await self.ws("config/entity_registry/update",entity_id=job["entity"],
                           labels=sorted(set(ent.get("labels",[])) | {d["label"]}))
         elif action=="undo":

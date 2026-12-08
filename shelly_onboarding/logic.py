@@ -18,6 +18,21 @@ TEMPLATE_FIELDS = {
     "matter": ("Matter", ("enable",)),
 }
 SWITCH_PROTECTION = {"power_limit", "voltage_limit", "undervoltage_limit", "current_limit", "autorecover_voltage_errors"}
+CHANNEL_FIELDS = {
+    "switch": TEMPLATE_FIELDS["switch:0"],
+    "light": ("Light", ("in_mode", "auto_on", "auto_on_delay", "auto_off", "auto_off_delay",
+                        "transition_duration", "min_brightness", "max_brightness", "night_mode")),
+    "cover": ("Cover", ("in_mode", "swap_inputs", "invert_directions", "obstruction_detection")),
+    "input": ("Input", ("type", "invert", "enable")),
+}
+DEVICE_CHANNELS = {
+    "shelly2pmg4": ("switch:0", "switch:1"),
+    "shellyprodm1pm": ("light:0",),
+    "shellyprodm2pm": ("light:0", "light:1"),
+    "shellyplussmoke": ("smoke:0", "devicepower:0"),
+}
+ENTITY_DOMAINS = {"switch": "switch", "light": "light", "cover": "cover",
+                  "smoke": "binary_sensor", "devicepower": "sensor"}
 PLUG_UI = re.compile(r"plug[a-z0-9]*_ui", re.I)
 
 
@@ -51,6 +66,8 @@ def template_settings(config):
             continue
         if PLUG_UI.fullmatch(key):
             method, fields = key.upper(), ("leds.mode", "leds.colors", "leds.night_mode", "controls")
+        elif ":" in key and key.split(":")[0] in CHANNEL_FIELDS:
+            method, fields = CHANNEL_FIELDS[key.split(":")[0]]
         elif key in TEMPLATE_FIELDS:
             method, fields = TEMPLATE_FIELDS[key]
         else:
@@ -96,6 +113,35 @@ def plug(info):
     return info["mac"].lower()
 
 
+def device_family(info):
+    family = str(info.get("id", "")).lower().rsplit("-", 1)[0]
+    if family in DEVICE_CHANNELS:
+        return family
+    plug(info)
+    return "plug"
+
+
+def device_mac(info):
+    device_family(info)
+    mac = info.get("mac", "")
+    if not re.fullmatch(r"[0-9a-fA-F]{12}", mac):
+        raise ValueError("Ungültige Geräte-MAC.")
+    return mac.lower()
+
+
+def device_channels(family, config, profile=""):
+    if family == "shelly2pmg4":
+        if not profile:
+            profile = "cover" if "cover:0" in config else "switch"
+        channels = ("cover:0",) if profile == "cover" else DEVICE_CHANNELS[family]
+    else:
+        channels = DEVICE_CHANNELS.get(family, ("switch:0",))
+    for channel in channels:
+        if not isinstance(config.get(channel), dict):
+            raise ValueError(f"{channel} fehlt in der Gerätekonfiguration.")
+    return channels
+
+
 def radio(network, interface):
     devices = network["interfaces"]
     wlan = next((d for d in devices if d["interface"] == interface), {})
@@ -111,22 +157,59 @@ def radio(network, interface):
     return wlan
 
 
-def discovery(info, plan, prefix, config, ip):
-    plug(info)
+def discovery(info, plan, prefix, config, ip, *, multi=False):
+    family = device_family(info)
+    channels = device_channels(family, config)
     data = {"id":info["id"], "device_config":config}
     messages = build_discovery("gen2", plan["topic"], data, ip, plan["name"])["messages"]
-    switches = [m for m in messages if m["topic"].startswith("homeassistant/switch/")
-                and m["payload"].get("stat_t") == "~status/switch:0"]
-    if len(switches) != 1:
-        raise ValueError("Discovery erwartet einen unterstützten Plug mit einem Schaltausgang.")
+    if family == "shellyplussmoke":
+        messages = [m for m in messages if m["topic"].split("/")[1] != "button"]
+        expiry = plan.get("smoke_expiry", 72) * 3600
+        for message in messages:
+            payload = message["payload"]
+            if "expire_after" in payload:
+                payload["expire_after"] = expiry
+    primary = {}
+    for channel in channels:
+        domain = ENTITY_DOMAINS[channel.split(":")[0]]
+        match = next((m["payload"] for m in messages if m["topic"].split("/")[1] == domain
+                      and m["payload"].get("state_topic", m["payload"].get("stat_t")) == "~status/" + channel
+                      and (channel not in ("smoke:0", "devicepower:0") or
+                           m["payload"].get("device_class", m["payload"].get("dev_cla")) ==
+                           ("smoke" if channel == "smoke:0" else "battery"))), None)
+        if match is None:
+            raise ValueError(f"MQTT-Discovery für {channel} fehlt.")
+        primary[channel] = match["unique_id"]
+        if channel == "smoke:0":
+            match.pop("val_tpl", None)
+            match["value_template"] = (
+                "{{ 'ON' if value_json.alarm is sameas true else "
+                "'OFF' if value_json.alarm is sameas false else '' }}"
+            )
+            unique = match["unique_id"] + "_last_report"
+            messages.append({
+                "topic": "homeassistant/sensor/" + unique + "/config",
+                "payload": {
+                    "name": "Letzte Meldung", "unique_id": unique,
+                    "device": copy.deepcopy(match["device"]), "device_class": "timestamp",
+                    "entity_category": "diagnostic", "state_topic": plan["topic"] + "/events/rpc",
+                    "value_template": "{{ utcnow().isoformat() if value_json.method == 'NotifyFullStatus' else this.state }}",
+                },
+            })
     for message in messages:
         message["topic"] = prefix + "/" + message["topic"].split("/",1)[1]
-    return messages, switches[0]["payload"]["unique_id"]
+    return messages, primary if multi else next(iter(primary.values()))
 
 
 def extend(config, old, new):
     result = copy.deepcopy(config)
     changes = []
+    domain = new.split(".")[0]
+    actions = {
+        "switch": ("switch.turn_on", "switch.turn_off", "homeassistant.turn_on", "homeassistant.turn_off"),
+        "light": ("light.turn_on", "light.turn_off", "homeassistant.turn_on", "homeassistant.turn_off"),
+        "cover": ("cover.open_cover", "cover.close_cover", "cover.stop_cover", "cover.set_cover_position"),
+    }.get(domain, ())
     def visit(node, path):
         if isinstance(node, list):
             for i, child in enumerate(node):
@@ -135,7 +218,7 @@ def extend(config, old, new):
             return
         service = node.get("action", node.get("service"))
         target = node.get("target")
-        if service in ("switch.turn_on", "switch.turn_off", "homeassistant.turn_on", "homeassistant.turn_off") and isinstance(target, dict):
+        if service in actions and isinstance(target, dict):
             ids = target.get("entity_id", [])
             ids = [ids] if isinstance(ids, str) else ids
             if isinstance(ids, list) and old in ids and new not in ids:
@@ -150,12 +233,28 @@ def extend(config, old, new):
 
 def plan_fields(data):
     p = {key: str(data.get(key, "")).strip() for key in ("name", "ssid", "broker", "user", "tls", "topic", "initial_state", "area")}
-    if not p["name"] or len(p["name"]) > 64 or not 1 <= len(p["ssid"].encode()) <= 32:
-        raise ValueError("Gerätename und gültige SSID erforderlich.")
+    if not p["name"] or len(p["name"]) > 64:
+        raise ValueError("Gerätename mit höchstens 64 Zeichen erforderlich.")
+    if (data.get("ap") or not data.get("ip")) and not 1 <= len(p["ssid"].encode()) <= 32:
+        raise ValueError("Für die Einrichtung per Werks-WLAN ist eine gültige Ziel-SSID erforderlich.")
     if not re.fullmatch(r"[a-zA-Z0-9.-]+:[0-9]{1,5}", p["broker"]) or not 0 < int(p["broker"].split(":")[1]) < 65536:
         raise ValueError("Broker als DNS-Name:Port angeben.")
     if not re.fullmatch(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", p["topic"]):
         raise ValueError("Ungültiges MQTT-Topic.")
     if p["tls"] not in ("off", "user_ca.pem", "ca.pem") or p["initial_state"] not in ("on", "off", "restore_last"):
         raise ValueError("Ungültige TLS- oder Einschaltoption.")
+    if profile := str(data.get("profile") or ""):
+        if profile not in ("switch", "cover"):
+            raise ValueError("Ungültiges 2PM-Profil.")
+        p["profile"] = profile
+    for key in ("channel_0", "channel_1"):
+        if name := str(data.get(key) or "").strip():
+            if len(name) > 64:
+                raise ValueError("Kanalname darf höchstens 64 Zeichen lang sein.")
+            p[key] = name
+    if data.get("smoke_expiry"):
+        hours = int(data["smoke_expiry"])
+        if not 24 <= hours <= 168:
+            raise ValueError("Meldefrist muss zwischen 24 und 168 Stunden liegen.")
+        p["smoke_expiry"] = hours
     return p
