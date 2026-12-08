@@ -1,5 +1,6 @@
 import asyncio
 import copy
+import hashlib
 import json
 import os
 import sys
@@ -10,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"shelly_onboarding"))
 from app import Assistant, AP, ShellyRPCError
-from logic import discovery, extend, plug, radio, local_ip, plan_fields
+from logic import discovery, extend, plug, radio, local_ip, mqtt_topic, plan_fields
 
 MAC = "aabbccddeeff"
 FIXTURE=json.loads(Path(__file__).with_name("plug.json").read_text())
@@ -25,6 +26,16 @@ CONFIG={**FIXTURE["device_config"],"mqtt":{**FIXTURE["device_config"]["mqtt"],"t
 
 
 class Rules(unittest.TestCase):
+    def test_auto_prefix_uses_readable_ascii_segments(self):
+        data = dict(PLAN, topic_mode="auto", mqtt_floor="Erdgeschoss", mqtt_room="Küche",
+                    category="Licht", name="Weihnachtsstern Küchenfenster 1")
+        self.assertEqual(mqtt_topic(data), "shellies/EG/Kueche/Licht/WeihnachtssternKuechenfenster1")
+        self.assertEqual(plan_fields(data)["topic"], mqtt_topic(data))
+        with self.assertRaises(ValueError):
+            mqtt_topic(dict(data, mqtt_room=""))
+        with self.assertRaises(ValueError):
+            mqtt_topic({"topic": "shellies/EG/+/Stern"})
+
     def test_identity(self):
         a = discovery(INFO,PLAN,"homeassistant",CONFIG,"192.168.1.5")
         b = discovery(INFO,{**PLAN,"name":"Renamed"},"homeassistant",CONFIG,"192.168.1.5")
@@ -72,6 +83,44 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
         self.app.ws = AsyncMock(return_value=[dict(platform="mqtt",unique_id=discovery(INFO,PLAN,"homeassistant",CONFIG,"192.168.1.5")[1],
                                                   device_id="test",entity_id="switch.stern")])
         self.app.service = AsyncMock()
+
+    async def test_topic_preview_and_final_collision_check(self):
+        data = dict(PLAN, topic_mode="auto", mqtt_floor="EG", mqtt_room="Küche",
+                    category="Licht", ap=None, ip="192.168.1.12", expected=MAC, tls="off")
+        data["topic"] = mqtt_topic(data)
+        candidate = data["topic"]
+        self.app.db["jobs"].clear()
+        self.app.options.update(broker=PLAN["broker"], mqtt_user=PLAN["user"], ssid=PLAN["ssid"], tls="off")
+        self.assertFalse((await self.app.action("topic", data))["duplicate"])
+        self.app.db["jobs"]["other"] = {"plan": {"topic": candidate}}
+        self.app.registry_identifiers.add("dms_" + hashlib.sha256((candidate + "-2").encode()).hexdigest()[:20])
+        self.assertEqual((await self.app.action("topic", data))["suggestion"], candidate + "-3")
+        self.app.db["jobs"].clear()
+
+        async def inventory():
+            self.app.registry_identifiers.add("dms_" + hashlib.sha256(candidate.encode()).hexdigest()[:20])
+            return {"sources": []}
+
+        self.app.inventory = AsyncMock(side_effect=inventory)
+        self.app.rpc = AsyncMock(return_value=INFO)
+        with self.assertRaisesRegex(ValueError, "bereits belegt"):
+            await self.app.action("start", data)
+        self.assertFalse(self.app.db["jobs"])
+
+    async def test_area_uses_ha_floor_and_saved_mqtt_room(self):
+        self.app.db["mqtt_locations"]["wokue"] = {"floor": "OG", "room": "Kueche"}
+        self.app.db["mqtt_locations"]["garage"] = {"floor": "EG", "room": "Garage"}
+        registries = {
+            "config/area_registry/list": [
+                {"area_id": "wokue", "name": "Wohnküche", "floor_id": "ground"},
+                {"area_id": "garage", "name": "Garage", "floor_id": None},
+            ],
+            "config/floor_registry/list": [{"floor_id": "ground", "name": "Erdgeschoss"}],
+        }
+        self.app.ws = AsyncMock(side_effect=lambda path: registries.get(path, []))
+        areas = (await self.app.inventory())["areas"]
+        self.assertEqual([(area["mqtt_floor"], area["mqtt_room"]) for area in areas],
+                         [("EG", "Kueche"), ("EG", "Garage")])
 
     async def test_supported_device_workflows(self):
         cases = [

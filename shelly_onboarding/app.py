@@ -13,6 +13,7 @@ import aiohttp
 from aiohttp import web
 from logic import discovery, extend, local_ip, plan_fields, device_mac, device_family, device_channels, radio
 from logic import PLUG_UI, SWITCH_PROTECTION, compatible_settings, setting_values, template_settings
+from logic import mqtt_floor, mqtt_segment, mqtt_topic
 
 ROOT = Path("/data")
 AP = "192.168.33.1"
@@ -31,8 +32,9 @@ class Assistant:
         self.options = json.loads((directory / "options.json").read_text())
         self.path = directory / "onboarding.json"
         self.db = json.loads(self.path.read_text()) if self.path.exists() else {}
-        for key in ("jobs", "seen", "ignored", "backups"):
+        for key in ("jobs", "seen", "ignored", "backups", "mqtt_locations"):
             self.db.setdefault(key, {})
+        self.registry_identifiers = set()
         self.aps = []
         self.notice = ""
         self.task = None
@@ -157,6 +159,19 @@ class Assistant:
     async def inventory(self):
         devices, entities, areas, labels = await asyncio.gather(*(
             self.ws("config/" + k + "_registry/list") for k in ("device","entity","area","label")))
+        try:
+            floors = await self.ws("config/floor_registry/list")
+        except ValueError:
+            floors = []
+        floor_names = {floor["floor_id"]: mqtt_floor(floor["name"]) for floor in floors}
+        self.registry_identifiers = {value for device in devices for _, value in device.get("identifiers", [])}
+        locations = self.db["mqtt_locations"]
+        areas = [
+            {**area,
+             "mqtt_floor": floor_names.get(area.get("floor_id")) or locations.get(area["area_id"], {}).get("floor", ""),
+             "mqtt_room": locations.get(area["area_id"], {}).get("room") or mqtt_segment(area["name"])}
+            for area in areas
+        ]
         sources = []
         for d in devices:
             if "shelly" not in json.dumps([d.get("manufacturer"),d.get("identifiers")]).lower():
@@ -190,6 +205,24 @@ class Assistant:
             sources.append(dict(identifiers=identifiers,id=d["id"], name=d.get("name_by_user") or d.get("name"), model=d.get("model"),
                                 ip=host, entities=reference_entities, macs=macs, area=d.get("area_id")))
         return dict(sources=sources,areas=areas,labels=labels)
+
+    def topic_preview(self, topic, extra_topics=()):
+        occupied = {job["plan"]["topic"] for job in self.db["jobs"].values()} | set(extra_topics)
+
+        def conflict(candidate):
+            return (any(candidate == existing or candidate.startswith(existing + "/")
+                        or existing.startswith(candidate + "/") for existing in occupied)
+                    or "dms_" + hashlib.sha256(candidate.encode()).hexdigest()[:20] in self.registry_identifiers)
+
+        if not conflict(topic):
+            return dict(topic=topic, duplicate=False)
+        if not any(topic.startswith(existing + "/") for existing in occupied):
+            stem = re.sub(r"-[0-9]+$", "", topic)
+            for number in range(2, 101):
+                suggestion = f"{stem}-{number}"
+                if len(suggestion) <= 300 and not conflict(suggestion):
+                    return dict(topic=topic, duplicate=True, suggestion=suggestion)
+        return dict(topic=topic, duplicate=True)
 
     async def template(self, data):
         src = next((s for s in (await self.inventory())["sources"] if s["id"] == data["source"]),None)
@@ -575,6 +608,8 @@ class Assistant:
                         backups=list(self.db["backups"]),profile={k:self.options[k] for k in ("ssid","broker","tls","mqtt_user")})
         if action=="inventory":
             return await self.inventory()
+        if action=="topic":
+            return self.topic_preview(mqtt_topic(d), [d["template_topic"]] if d.get("template_topic") else [])
         if action=="device":
             ip = local_ip(d["ip"])
             info = await self.identify(ip, d["mac"])
@@ -605,6 +640,8 @@ class Assistant:
             self.save()
         elif action=="start":
             p = plan_fields(d)
+            if d.get("topic_mode") == "auto" and d.get("topic") != p["topic"]:
+                raise ValueError("MQTT-Vorschau hat sich geändert. Bitte den Prefix erneut bestätigen.")
             ap = d.get("ap")
             if ap:
                 if self.options["wifi_password"] == "":
@@ -637,18 +674,24 @@ class Assistant:
             template = None
             if d.get("source"):
                 template = await self.template({"source":d["source"],"ip":d.get("source_ip","")})
-                if template["source_topic"]==p["topic"]:
-                    raise ValueError("Das Topic der Vorlage ist bereits belegt.")
-            if any(j["plan"]["topic"]==p["topic"] for j in jobs.values()):
-                raise ValueError("Topic bereits vergeben.")
             inv = await self.inventory()
-            root_id = "dms_"+hashlib.sha256(p["topic"].encode()).hexdigest()[:20]
-            if any(mac in s["macs"] or root_id in s["identifiers"] for s in inv["sources"]):
-                raise ValueError("Dieser Plug ist bereits in HA registriert.")
+            if any(mac in s["macs"] for s in inv["sources"]):
+                raise ValueError("Dieser Shelly ist bereits in HA registriert.")
+            prefix = self.topic_preview(p["topic"], [template["source_topic"]] if template else [])
+            if prefix["duplicate"]:
+                message = f"MQTT-Prefix {p['topic']} ist bereits belegt."
+                if prefix.get("suggestion"):
+                    message += f" Freier Vorschlag: {prefix['suggestion']}"
+                raise ValueError(message)
             job = dict(mac=mac,ip=ip,ap=ap,plan=p,step=step,error="",entity="",family=family)
             if template is not None:
                 job["template"] = {"settings": template["settings"], "model": template["model"]}
                 job["template_skipped"] = template["skipped"]
+                job["reference"] = {"source": d["source"], "ip": d.get("source_ip", "")}
+            if p["area"] and p.get("mqtt_floor") and p.get("mqtt_room"):
+                self.db["mqtt_locations"][p["area"]] = {
+                    "floor": mqtt_floor(p["mqtt_floor"]), "room": mqtt_segment(p["mqtt_room"]),
+                }
             jobs[mac] = job
             self.save()
             self.task = asyncio.create_task(self.run(job))

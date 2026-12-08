@@ -2,6 +2,7 @@ import copy
 import ipaddress
 from device_migrator.universal import build_discovery
 import re
+import unicodedata
 
 
 # Fields writable via SetConfig that do not carry the source device's identity
@@ -231,6 +232,48 @@ def extend(config, old, new):
     return result, changes
 
 
+TOPIC_CATEGORIES = {
+    "Licht": "Licht", "Rollo": "Rollo", "Sicherheit": "Sicherheit", "Sonstige": "Sonstige",
+}
+FLOOR_ALIASES = {
+    "erdgeschoss": "EG", "obergeschoss": "OG", "dachgeschoss": "DG",
+    "keller": "KG", "untergeschoss": "KG", "kellergeschoss": "KG",
+}
+TOPIC_PATTERN = re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*")
+
+
+def mqtt_segment(value):
+    value = str(value or "").translate(str.maketrans({
+        "ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss", "ẞ": "SS",
+    }))
+    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    words = re.findall(r"[A-Za-z0-9]+", value)
+    return "".join(word[:1].upper() + word[1:] for word in words)
+
+
+def mqtt_floor(value):
+    segment = mqtt_segment(value)
+    if segment.lower() in ("eg", "og", "dg", "kg", "ug"):
+        return segment.upper()
+    return FLOOR_ALIASES.get(segment.lower(), segment)
+
+
+def mqtt_topic(data):
+    if data.get("topic_mode") == "auto":
+        floor = mqtt_floor(data.get("mqtt_floor"))
+        room = mqtt_segment(data.get("mqtt_room"))
+        category = TOPIC_CATEGORIES.get(data.get("category"))
+        name = mqtt_segment(data.get("name"))
+        if not all((floor, room, category, name)):
+            raise ValueError("Für den MQTT-Prefix Etage, Raum, Geräteart und Gerätenamen angeben.")
+        topic = "/".join(("shellies", floor, room, category, name))
+    else:
+        topic = str(data.get("topic", "")).strip()
+    if not TOPIC_PATTERN.fullmatch(topic) or len(topic) > 300:
+        raise ValueError("Der MQTT-Prefix muss aus gültigen Segmenten bestehen und darf höchstens 300 Zeichen lang sein.")
+    return topic
+
+
 def plan_fields(data):
     p = {key: str(data.get(key, "")).strip() for key in ("name", "ssid", "broker", "user", "tls", "topic", "initial_state", "area")}
     if not p["name"] or len(p["name"]) > 64:
@@ -239,8 +282,10 @@ def plan_fields(data):
         raise ValueError("Für die Einrichtung per Werks-WLAN ist eine gültige Ziel-SSID erforderlich.")
     if not re.fullmatch(r"[a-zA-Z0-9.-]+:[0-9]{1,5}", p["broker"]) or not 0 < int(p["broker"].split(":")[1]) < 65536:
         raise ValueError("Broker als DNS-Name:Port angeben.")
-    if not re.fullmatch(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", p["topic"]):
-        raise ValueError("Ungültiges MQTT-Topic.")
+    p["topic"] = mqtt_topic(data)
+    for key in ("mqtt_floor", "mqtt_room", "category"):
+        if data.get(key):
+            p[key] = str(data[key]).strip()
     if p["tls"] not in ("off", "user_ca.pem", "ca.pem") or p["initial_state"] not in ("on", "off", "restore_last"):
         raise ValueError("Ungültige TLS- oder Einschaltoption.")
     if profile := str(data.get("profile") or ""):
