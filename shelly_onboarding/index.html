@@ -58,6 +58,10 @@ fieldset{border:0;margin:0;padding:0}
 .undo-list button{flex:none}
 code{font-size:.86em;overflow-wrap:anywhere}
 </style><main><h1>Shelly Onboarding</h1><p id="msg" role="alert"></p>
+<section id="housePanel" hidden><h2>Hausplan</h2><a href="planner">Haus und Geräte planen</a>
+<button id="syncHouse">GitHub abgleichen</button><button id="houseIP">Aus Hausplan über Ziel-IP einrichten</button>
+<output id="syncNote"></output><details><summary>Geplante Geräte prüfen</summary><div id="boundJobs"></div></details></section>
+<section id="houseWizard" hidden><h2>Aus Hausplan einrichten</h2><p id="houseSource"></p><div id="houseAddress" class="grid"><label>Ziel-IP<input id="planIP"></label><label>MAC laut Gerät<input id="planMAC"></label></div><button id="houseFind">Passende Positionen laden</button><label>Freie Planposition<select id="choosePosition"></select></label><p id="planSummary"></p><button id="houseStart" disabled>Zuordnen und einrichten</button><button id="houseCancel">Abbrechen</button></section>
 <section><h2>Neue Shellys</h2><p id="repeatNotice" hidden></p><button id="cancelRepeat" hidden>Serieneinrichtung beenden</button><div id="aps"></div><button id="scan">WLAN durchsuchen</button><button id="manual">Über Ziel-IP einrichten</button><div id="ignored"></div><small id="notice"></small></section>
 <section id="wizard" hidden><h2 id="heading"></h2><form id="form">
 <div id="manualFields" class="grid"><label>Ziel-IP<input name="ip" placeholder="192.168.…"></label><label>MAC laut Gerät<input name="expected" placeholder="12 Hex-Zeichen"></label><button type="button" id="identifyDevice">Gerät prüfen</button></div>
@@ -571,17 +575,40 @@ function renderAccessPoints(){
         }else{
             row.append(button('Neu einrichten',()=>openForm(ssid,false)),button('Nach Vorlage',()=>openForm(ssid,true)));
         }
+        if(state.house)row.append(button('Aus Hausplan einrichten',()=>openHouse(ssid)));
         row.append(button('Ignorieren',async()=>{await api('ignore',{ap:ssid});await refresh()}));
         $('aps').append(row);
     }
     if(!state.aps.length)$('aps').textContent='Aktuell kein neuer Shelly in Funkreichweite.';
 }
 
+let houseAP='', houseChoices=null;
+function resetChoices(){houseChoices=null;$('choosePosition').replaceChildren();$('houseStart').disabled=true;$('planSummary').textContent=''}
+async function openHouse(ssid){houseAP=ssid;resetChoices();$('houseAddress').hidden=!!ssid;$('houseWizard').hidden=false;$('houseSource').textContent=ssid||'Shelly im Zielnetz';$('planIP').value=$('planMAC').value='';if(ssid)await findPositions();$('houseWizard').scrollIntoView()}
+function addr(){return {ap:houseAP,ip:$('planIP').value.trim(),expected:$('planMAC').value.replace(/[:-]/g,'').trim().toLowerCase()}}
+async function findPositions(){resetChoices();const address=addr();let model;
+ if(houseAP){model=houseAP.toLowerCase().split('-').slice(0,-1).join('-');if(model.includes('plug'))model='plug'}
+ else{model=(await api('device',{ip:address.ip,mac:address.expected})).family}
+ const choices=await api('plan-options',{family:model});if(JSON.stringify(address)!==JSON.stringify(addr()))return;
+ houseChoices=choices;if(choices.notice)$('syncNote').textContent=choices.notice;options($('choosePosition'),[['','Position auswählen'],...Object.entries(choices.positions).map(([k,v])=>[k,v.fields.mqtt_floor+' · '+v.fields.mqtt_room+' · '+v.device.name])]);
+ $('planSummary').textContent=Object.keys(choices.positions).length?'':('Keine passende freie Planposition. '+(choices.notice||''))}
+$('choosePosition').onchange=()=>{const p=houseChoices?.positions[$('choosePosition').value];$('houseStart').disabled=!p;$('planSummary').textContent=p?[p.fields.topic,p.device.profile,...(p.device.channels||[]).map(c=>c.name),'WLAN '+state.profile.ssid,'MQTT '+state.profile.broker].filter(Boolean).join(' · '):''};
+$('planIP').oninput=$('planMAC').oninput=resetChoices;$('houseIP').onclick=guard(()=>openHouse(''));$('houseFind').onclick=guard(findPositions);$('houseCancel').onclick=()=>$('houseWizard').hidden=true;
+$('houseStart').onclick=guard(async()=>{const a=addr();await api('start',{...a,position:$('choosePosition').value,revision:houseChoices.revision});sessionStorage.setItem('started',houseAP?houseAP.split('-').pop().toLowerCase():a.expected);$('houseWizard').hidden=true;await refresh()});
+$('syncHouse').onclick=guard(async()=>{await api('plan-sync');await refresh();$('syncNote').textContent='Abgleich abgeschlossen.'});
+let houseView='';
+function renderHouse(){ const view=JSON.stringify([state.jobs,state.house,state.house_notice]);if(view===houseView)return;houseView=view;$('housePanel').hidden=!state.house;if(!state.house)return;$('syncNote').textContent=state.house_notice||'';$('boundJobs').replaceChildren();
+ for(const j of Object.values(state.jobs)){if(j.step!=='Fertig')continue;
+ if(!j.position){const row=element('article',j.plan.name+' · Ohne Planbindung ');row.append(button('Passende Planpositionen',async()=>{const result=await api('plan-options',{family:j.family});const choices=Object.entries(result.positions).filter(([k,v])=>v.fields.topic===j.plan.topic);if(!choices.length)throw Error('Zuerst eine freie Planposition mit gleichem Modell und MQTT-Prefix freigeben.');for(const [k,v] of choices)row.append(button('Mit '+v.device.name+' verbinden',async()=>{await api('plan-bind',{mac:j.mac,position:k,revision:result.revision});await refresh()}))}));$('boundJobs').append(row);continue}
+ const row=element('article',j.plan.name+' · '+(j.physical?'Funktion bestätigt':'Funktionsprüfung offen'));row.append(element('p',Object.keys(j.differences||{}).map(k=>k+' weicht ab').join(' · ')));
+ for(const [text,action] of [['Einstellungen prüfen','plan-check'],['Funktion vor Ort bestätigen','plan-physical'],['Freigegebenen Plan anwenden','plan-update']])row.append(button(text,async()=>{if(action==='plan-update'&&!confirm('Einstellungen, Betriebsart und MQTT gemäß dem freigegebenen Hausplan auf dieses Gerät übertragen?'))return;
+ const result=await api('plan-options',{family:j.family});await api(action,{mac:j.mac,revision:result.revision});await refresh()}));$('boundJobs').append(row)}}
 async function refresh(){
     if(loading)return;
     loading=true;
     try{
         state=await api('state');
+        renderHouse();
         $('notice').textContent=state.notice;
         renderAccessPoints();
         $('ignored').replaceChildren(...state.ignored.map(ap=>button(ap+' wieder anzeigen',async()=>{await api('ignore',{ap});await refresh()})));

@@ -1,7 +1,9 @@
 # shelly-onboarding
 HASS App for semi-automatical on boarding of new shellies by ricola
 
-# Shelly Onboarding 0.2.1
+# Shelly Onboarding 0.3.0
+
+Der optionale [Hauskonfigurator](HAUSPLAN.md) verbindet einen privaten GitHub-Hausplan mit der lokalen Einrichtung. Räume, Geräte und Kanäle lassen sich auch vor der HA-Installation planen.
 
 Home-Assistant-OS-App zur lokalen Shelly-Einrichtung per RPC und MQTT. Unterstützt bisherige Plugs, Shelly 2PM Gen4, Shelly Pro Dimmer 1PM und 2PM sowie Shelly Plus Smoke (SNSN-0031Z). Die MQTT-Integration in Home Assistant und ein erreichbarer Broker werden vorausgesetzt.
 

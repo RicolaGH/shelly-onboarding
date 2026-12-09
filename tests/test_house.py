@@ -1,0 +1,153 @@
+import asyncio
+from copy import deepcopy
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import AsyncMock, MagicMock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shelly_onboarding"))
+import house
+import housesync
+from planner import planner_action
+from test_app import INFO, MAC, PLAN as LOCAL
+from app import Assistant
+
+SITE = {"schema": 1, "site": "Musterhaus", "rooms": {
+    "k": {"floor": "EG", "name": "Küche", "area": "kueche"},
+    "w": {"floor": "EG", "name": "Wohnen", "area": "wz"}}, "devices": {
+    "fenster": {"name": "Fenster", "room": "k", "category": "Licht", "family": "plug", "led": "off"}}}
+
+
+class FakeRepo:
+    def __init__(self):
+        self.base, self.branch = "test/haus", "main"
+        self.files = {house.PLAN: (deepcopy(SITE), "r1")}
+        self.check = AsyncMock()
+        self.writes = 0
+
+    async def read(self, path, default):
+        return deepcopy(self.files.get(path, (default, "")))
+
+    async def write(self, path, data, sha, msg):
+        if sha != self.files.get(path, (None, ""))[1]:
+            raise ValueError("Konflikt")
+        self.writes += 1
+        revision = str(self.writes)
+        self.files[path] = deepcopy(data), revision
+        return revision
+
+
+class House(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.repo = FakeRepo()
+        c = self.c = Assistant.__new__(Assistant)
+        c.options = {"house_repo": "test/haus", "mqtt_user": "test", "tls": "off", "broker": "broker:1883",
+                     "ssid": "IoT", "wifi_password": "local"}
+        c.task = None
+        c.db = {"jobs": {}, "mqtt_locations": {}}
+        c.registry_identifiers = set()
+        c.inventory = AsyncMock(return_value={"sources": [], "areas": [{"area_id": "kueche"}]})
+        c.save = MagicMock()
+        c.rpc = AsyncMock(return_value=INFO)
+        c.run = AsyncMock()
+
+    def test_validate_modes_channels_and_secrets(self):
+        p = deepcopy(SITE)
+        p["devices"]["dimmer"] = dict(family="shellyprodm2pm", category="Licht", name="Dimmer", room="k",
+                                      channels=[dict(name="Tisch", room="k"), dict(name="Sofa", room="w")])
+        house.validate(p)
+        snap = house.snapshot(p, "dimmer")
+        self.assertEqual(snap["areas"], {"light:0": "kueche", "light:1": "wz"})
+        for device in [dict(p["devices"]["fenster"]), dict(p["devices"]["fenster"], password="secret"),
+                       dict(p["devices"]["fenster"], family="shelly2pmg4", profile="invalid")]:
+            p["devices"]["bad"] = device
+            with self.assertRaises(ValueError):
+                house.validate(p)
+
+    async def test_publish_compare_and_swap(self):
+        p = deepcopy(SITE)
+        result = await planner_action(self.repo, "publish", {"plan": p, "revision": "r1"})
+        self.assertTrue(result["revision"])
+        with self.assertRaises(ValueError):
+            await planner_action(self.repo, "publish", {"plan": p, "revision": "r1"})
+
+    async def test_start_pin_retry_and_inventory(self):
+        with patch("housesync.repository", return_value=self.repo):
+            await housesync.sync(self.c)
+            opts = await self.c.action("plan-options", {"family": "plug"})
+            self.assertEqual(list(opts["positions"]), ["fenster"])
+            req = dict(ip="192.168.1.4", expected=MAC, position="fenster", revision="r1")
+            with self.assertRaises(ValueError):
+                await self.c.action("start", dict(req, revision="old"))
+            await self.c.action("start", req)
+            await self.c.task
+            job = self.c.db["jobs"][MAC]
+            self.assertEqual(job["plan"]["topic"], "shellies/EG/Kueche/Licht/Fenster")
+            self.assertFalse(housesync.available(self.c, "plug"))
+            job.update(step="Fertig", applied=house.digest(job["desired"]))
+            with patch.object(self.repo, "write", side_effect=TimeoutError):
+                with self.assertRaises(TimeoutError):
+                    await housesync.sync(self.c)
+            await housesync.sync(self.c)
+            await housesync.sync(self.c)
+            self.assertEqual(self.repo.writes, 1)
+            self.assertEqual(self.c.run.await_count, 1)
+            stock, _ = await self.repo.read(house.STOCK, {})
+            self.assertEqual(stock[MAC]["revision"], "r1")
+            self.assertNotIn("ssid", stock[MAC])
+            p = deepcopy(SITE)
+            p["devices"]["fenster"]["name"] = "Anders"
+            with self.assertRaises(ValueError):
+                await planner_action(self.repo, "publish", {"plan": p, "revision": "r1"})
+
+    async def test_extra_and_registry_candidate(self):
+        self.c.db["jobs"][MAC] = dict(mac=MAC, plan=LOCAL, step="Fertig", family="plug", house_scope="test/haus:main")
+        self.c.inventory.return_value["sources"] = [dict(name="Bad", model="Plus Smoke", identifiers=[],
+              macs=["112233445566"], entities=["binary_sensor.rauch"], area="bad")]
+        with patch("housesync.repository", return_value=self.repo):
+            await housesync.sync(self.c)
+            await housesync.sync(self.c)
+        stock = self.repo.files[house.STOCK][0]
+        self.assertEqual(stock[MAC]["position"], "")
+        self.assertEqual(stock["112233445566"]["origin"], "ha_registry")
+        self.assertEqual(self.repo.writes, 1)
+
+    async def test_unavailable_private_repo_never_written(self):
+        self.repo.check.side_effect = ValueError("privates Repository erforderlich")
+        with self.assertRaises(ValueError):
+            await planner_action(self.repo, "publish", {"plan": SITE, "revision": "r1"})
+        self.assertEqual(self.repo.writes, 0)
+        self.assertTrue((await planner_action(self.repo, "preview", {"plan": SITE}))["previews"])
+
+    async def test_readback_uses_target_and_detects_led_drift(self):
+        target = house.snapshot(SITE, "fenster")
+        job = dict(plan=dict(LOCAL, broker="broker:1883", tls="off"), desired=target, ip="192.168.1.2")
+        config = {"sys": {"device": {"name": "Fenster"}}, "switch:0": {"initial_state": "off"},
+                  "mqtt": {"topic_prefix": target["fields"]["topic"], "server": "broker:1883", "user": LOCAL["user"]},
+                  "plugs_ui": {}}
+        self.c.rpc.return_value = {"leds": {"mode": "switch"}}
+        await housesync.verify(self.c, job, config)
+        self.assertEqual(job["differences"], {"led": {"soll": "off", "ist": "switch"}})
+        self.c.rpc.return_value = {"leds": {"mode": "off"}}
+        await housesync.verify(self.c, job, config)
+        self.assertFalse(job["differences"])
+
+    async def test_publish_http_and_authentication(self):
+        import os
+        from aiohttp import BasicAuth
+        from aiohttp.test_utils import TestServer, TestClient
+        from planner import server
+        with patch.dict(os.environ, HOUSE_PASSWORD="test-only-password", HOUSE_REPO="test/haus", HOUSE_TOKEN="test"), patch("planner.Repository", return_value=self.repo):
+            async with TestClient(TestServer(server())) as client:
+                self.assertEqual((await client.get("/")).status, 401)
+                headers = {"Authorization": BasicAuth("planer", "test-only-password").encode()}
+                self.assertIn("Hausplan", await (await client.get("/", headers=headers)).text())
+                self.assertEqual((await client.post("/api/house-load", headers=headers, json={})).status, 403)
+                headers["X-Onboarding"] = "1"
+                loaded = await (await client.post("/api/house-load", headers=headers, json={})).json()
+                self.assertEqual(loaded["plan"], SITE)
+                p = deepcopy(SITE)
+                p["rooms"]["og"] = dict(floor="OG", name="Kind")
+                p["devices"]["stern"] = dict(name="Stern", family="plug", room="og", category="Licht")
+                resp = await client.post("/api/house-publish", headers=headers, json=dict(plan=p, revision=loaded["revision"]))
+                self.assertEqual((await resp.json())["previews"]["stern"], "shellies/OG/Kind/Licht/Stern")

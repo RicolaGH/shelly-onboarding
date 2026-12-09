@@ -1,3 +1,7 @@
+## Hausplan (0.3.0)
+
+Optional ein privates Standort-Repository über house_repo, house_branch und house_token verbinden. [Einrichtung, Onlineplaner und Synchronisation](https://github.com/RicolaGH/shelly-onboarding/blob/main/HAUSPLAN.md).
+
 # Shelly Onboarding 0.2.1
 
 Home-Assistant-OS-App zur lokalen Shelly-Einrichtung per RPC und MQTT. Unterstützt bisherige Plugs, Shelly 2PM Gen4, Shelly Pro Dimmer 1PM und 2PM sowie Shelly Plus Smoke (SNSN-0031Z). Die MQTT-Integration in Home Assistant und ein erreichbarer Broker werden vorausgesetzt.

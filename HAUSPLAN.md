@@ -1,0 +1,44 @@
+# Hausplan einrichten · 0.3.0
+
+Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
+
+## Standort verbinden
+
+1. Privates GitHub-Repository für das Haus anlegen und mit einer README initialisieren. Standardbranch ist `main`.
+2. Einen auf dieses eine Repository beschränkten GitHub-Zugang mit **Contents: Read and write** bereitstellen. Beispiel für den Einzelstandort ist ein Fine-grained Personal Access Token. Für getrennten Widerruf separate Tokens für Webplaner und HA verwenden. Der Branch muss direkte Commits der jeweiligen Identität erlauben.
+3. In der HA-App `house_repo` als `Eigentümer/Repository`, `house_branch` und `house_token` setzen. App speichern und neu starten. WLAN-, Geräte- und Brokerpasswörter bleiben im lokalen Verbindungsprofil. Bei leerem Repo ist die Funktion deaktiviert.
+4. Über **Haus und Geräte planen** öffnen oder dieselbe Oberfläche separat betreiben. Der Freigabestand ist für beide identisch. **GitHub abgleichen** lädt ihn sofort in HA. Die App versucht den Abgleich auch automatisch etwa alle 90 Sekunden.
+
+## Onlineplaner ohne Home Assistant
+
+Aus dem Repository mit Python 3.12:
+
+```sh
+python -m venv .venv
+.venv/bin/pip install aiohttp==3.13.3
+export HOUSE_REPO='Eigentuemer/privates-haus'
+export HOUSE_BRANCH='main'
+read -rs -p 'GitHub-Token: ' HOUSE_TOKEN
+export HOUSE_TOKEN
+read -rs -p 'Planer-Passwort: ' HOUSE_PASSWORD
+export HOUSE_PASSWORD
+.venv/bin/python shelly_onboarding/planner.py
+```
+
+Der Server lauscht auf `127.0.0.1:8100`. Benutzername `planer`, eigenes Passwort mit mindestens 16 Zeichen. Für Zugriff über das Internet einen HTTPS-Reverse-Proxy auf diesem Host vorschalten. Zugangsdaten serverseitig hinterlegen. Browser und HA kommunizieren unabhängig mit ihrem jeweiligen Server. Alternativ lässt sich das App-Dockerimage mit dem Einstiegspunkt `python /app/planner.py` und den gleichen Umgebungsvariablen nutzen. Im Container `HOUSE_BIND=0.0.0.0` setzen und den Port auf dem Host nur an Loopback bzw. das interne Proxy-Netz binden. Ein Webplaner pro Standort. Der Betrieb eines zentralen Dienstes für mehrere Kunden erfordert eine zusätzliche Benutzer- und Standortverwaltung.
+
+## Planen und ausführen
+
+- Etage und Raum erfassen, bei Bedarf bereits vorhandene HA-Bereichs-ID eintragen. Optionale SSID, Broker und TLS-Vorgabe werden bei der Einrichtung gegen das lokale Profil geprüft.
+- Modell, Montageort und Geräteart auswählen. Kanäle können eigene Namen und Zielräume bekommen. Je nach Modell stehen Schalter-/Rolloprofil, Einschaltverhalten, Plug-LED oder Meldefrist zur Auswahl. Die Vorschau zeigt den MQTT-Prefix. Mit **In Entwurf übernehmen** und abschließend **Hausplan freigeben** speichern. Ein lokaler Entwurf wird im verwendeten Browser wiederhergestellt, sofern seine Basisrevision noch passt.
+- Im Werks-WLAN **Aus Hausplan einrichten** wählen oder im Hausplan-Abschnitt Ziel-IP und MAC angeben. Nur kompatible, freie Positionen werden angeboten. Die HA-App prüft die tatsächliche Identität und pinnt den Planstand am Auftrag. Der bestehende Einrichtungsablauf übernimmt Firmware, Konfiguration und MQTT-Discovery.
+- **Gerätebestand** zeigt den letzten übermittelten Stand. Automatisch eingerichtete Zusatzgeräte werden mit ihren bekannten Planfeldern unter ihrer MAC nachgetragen. **Als Planposition vorbereiten** übernimmt sie in den Entwurf. Nach Freigabe und Abgleich lässt sich unter **Geplante Geräte prüfen** eine vorhandene Einrichtung mit dieser Position verbinden. Das Schreiben späterer Änderungen wird dort eigens ausgelöst.
+- **Einstellungen prüfen** vergleicht unter anderem Prefix, MQTT-Verbindungsparameter, Namen, Schaltzustand nach Stromausfall und verwaltete LEDs. Bei einer Abweichung die Werte im Bestand vergleichen. Unterstützte Ist-Werte können in den Planentwurf übernommen werden. **Funktion vor Ort bestätigen** dokumentiert die separate Abnahme. Rauchmelder für eine aktive Abfrage aufwecken. Automatische Fahrten und Kalibrierungen sind keine Abnahmetests.
+- `house_inventory` steuert den zusätzlichen Import bereits in HA registrierter Shellys mit eindeutiger MAC. Diese erscheinen als Kandidaten. Der Eintrag bescheinigt weder eine Provisionierung mit diesem Tool noch eine Modellprüfung. Geräte außerhalb von HA und dem Onboarding sind erst nach aktiver Zuordnung erfasst.
+- Ein freigegebener Plan löst keine selbsttätige Rekonfiguration aus. Zur Umbenennung gebundener Geräte den bisherigen technischen Prefix beibehalten, den der Editor beim Bearbeiten einträgt. Ein Wechsel zwischen Schalter- und Rollobetrieb eines bereits gebundenen Geräts benötigt eine separate Migration der Entitäten.
+
+## Daten und Betrieb
+
+`house/plan.json` enthält den vollständigen freigegebenen Standort als atomare Version (Schema 1). `house/inventory.json` enthält die letzte Beobachtung je Hardware-ID. Der Webplaner schreibt den Plan, die HA-App den Bestand. Dateien werden mit der zuvor gelesenen GitHub-Dateiversion geschrieben. Bei konkurrierenden Freigaben muss der Plan neu geladen werden. Die App hält Auftrag, Planstand, Hardwarebindung und Rückmeldungen lokal vor. Nach einem Verbindungsabbruch synchronisiert sie erneut, ohne das Gerät nochmals einzurichten. Dafür das Datenverzeichnis der HA-App in die regulären Backups aufnehmen.
+
+Die Einstellung gilt für einen einzelnen HA-Schreiber im Standort. Das Daten-Repo enthält Hausstruktur, Hardwarekennungen und Gerätenamen. Nur privaten Zugriff gewähren. Der Onlinezugang ist für den eigenen Standort gedacht. Kein Hosting oder Kundenkonto ist für dieses Release vorgegeben.

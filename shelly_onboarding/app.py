@@ -15,6 +15,10 @@ from logic import discovery, extend, local_ip, plan_fields, device_mac, device_f
 from logic import PLUG_UI, SWITCH_PROTECTION, compatible_settings, setting_values, template_settings
 from logic import mqtt_floor, mqtt_segment, mqtt_topic
 
+import housesync
+from house import digest, require, snapshot
+from planner import planner_action
+
 ROOT = Path("/data")
 AP = "192.168.33.1"
 FACTORY = re.compile(r"shelly[\w-]*-([a-f0-9]{12})", re.I)
@@ -323,6 +327,7 @@ class Assistant:
                         "ipv4":{"method":"static","address":["192.168.33.2/24"]},"ipv6":{"method":"disabled"}})
                     info = await self.wait_ip(dict(ip=AP,mac=job["mac"]), 8)
                     job["family"] = device_family(info)
+                    housesync.check_family(job, job["family"])
                     device_channels(job["family"], await self.rpc(AP, "Shelly.GetConfig"))
                     await self.rpc(AP,"WiFi.SetConfig",{"config":{"sta":{"enable":True,"ssid":p["ssid"],
                                    "pass":opt["wifi_password"],"ipv4mode":"dhcp"}}})
@@ -346,6 +351,9 @@ class Assistant:
             if not smoke_pending:
                 info = await self.wait_ip(job, 8 if job.get("family") == "shellyplussmoke" else 45)
                 job["family"] = device_family(info)
+            if not smoke_pending:
+                housesync.check_family(job, job["family"])
+                job["firmware"] = info.get("ver", "")
             family = job["family"]
             smoke = family == "shellyplussmoke"
             if job["step"] == "Firmware" and smoke:
@@ -395,10 +403,15 @@ class Assistant:
                     else:
                         raise ValueError("2PM-Profil konnte nach dem Neustart nicht bestätigt werden.")
                     job.pop("progress", None)
+                job["firmware"] = info.get("ver", "")
                 channels = device_channels(family, config)
                 restart, expected, warnings = False, [], []
                 if "template" in job:
                     restart, expected, warnings = await self.apply_template_settings(job, info)
+                if "led" in job.get("desired", {}).get("device", {}):
+                    key = await housesync.led_component(self, job, config)
+                    result = await self.rpc(ip, key.upper() + ".SetConfig", {"config": {"leds": {"mode": job["desired"]["device"]["led"]}}})
+                    restart |= bool(result.get("restart_required"))
                 if p["tls"]=="user_ca.pem":
                     cert = opt["ca_pem"].strip()+"\n"
                     for offset in range(0,len(cert),1000):
@@ -423,6 +436,8 @@ class Assistant:
                     "topic_prefix":p["topic"],"client_id":info["id"],"enable_control":not smoke,"enable_rpc":True,"rpc_ntf":True,"status_ntf":True}})
                 if smoke:
                     config = await self.rpc(ip, "Shelly.GetConfig")
+                    if job.get("position"):
+                        await housesync.verify(self, job, config)
                     await self.publish_discovery(job, info, config)
                     if "template" in job:
                         job["template_confirmed"] = await self.verify_template_settings(ip, expected, warnings)
@@ -471,6 +486,16 @@ class Assistant:
                         raise ValueError("Primärentitäten müssen zum selben HA-Gerät gehören.")
                     if p["area"]:
                         await self.ws("config/device_registry/update",device_id=device_ids.pop(),area_id=p["area"])
+                    if job.get("position"):
+                        for component, area in job["desired"]["areas"].items():
+                            if area:
+                                await self.ws("config/entity_registry/update", entity_id=registered[component]["entity_id"], area_id=area)
+                        if not smoke:
+                            await housesync.verify(self, job, await self.rpc(ip, "Shelly.GetConfig"))
+                        if job.get("differences"):
+                            self.phase(job, "MQTT")
+                            raise ValueError("Abweichung vom Hausplan. Fortsetzen überträgt die Einstellungen erneut.")
+                        job["applied"] = digest(job["desired"])
                     if job.get("ap") and not smoke:
                         await self.identify(ip,job["mac"])
                         await self.rpc(ip,"WiFi.SetConfig",{"config":{"ap":{"enable":False}}})
@@ -600,11 +625,65 @@ class Assistant:
     async def action(self, action, d):
         jobs = self.db["jobs"]
         busy = self.task and not self.task.done()
+        if action.startswith("house-"):
+            return await planner_action(housesync.repository(self), action[5:], d)
+        if action == "plan-options":
+            bucket = housesync.cache(self)
+            return dict(revision=bucket["revision"], positions=housesync.available(self, d["family"]), notice=bucket["notice"])
+        if action == "plan-sync":
+            await housesync.sync(self)
+            return {"ok": True}
+        if action == "plan-bind":
+            require(not busy, "Eine Einrichtung läuft bereits.")
+            job = jobs[d["mac"]]
+            require(job["step"] == "Fertig" and not job.get("position"), "Ungebundenes eingerichtetes Gerät wählen.")
+            bucket = housesync.cache(self)
+            target = housesync.available(self, job["family"]).get(d["position"])
+            require(target and bucket["revision"] == d["revision"], "Planposition oder Freigabe prüfen.")
+            require(target["fields"]["topic"] == job["plan"]["topic"], "Bestehenden MQTT-Prefix im Plan beibehalten.")
+            info = await self.identify(job["ip"], job["mac"])
+            require(device_family(info) == target["device"]["family"], "Modell passt nicht.")
+            job.update(position=d["position"], desired=target, revision=bucket["revision"], applied="",
+                       house_scope=self.options["house_repo"] + ":" + self.options.get("house_branch", "main"))
+            self.save()
+            return {"ok": True}
+        if action in ("plan-check", "plan-physical", "plan-update"):
+            require(not busy, "Eine Einrichtung läuft bereits.")
+            job = jobs[d["mac"]]
+            require(job["step"] == "Fertig" and job.get("position"), "Abgeschlossene Planposition wählen.")
+            scope = self.options.get("house_repo", "") + ":" + self.options.get("house_branch", "main")
+            require(job.get("house_scope") == scope, "Gerät gehört zu einem anderen Standort.")
+            if action == "plan-physical":
+                job["physical"] = True
+            elif action == "plan-check":
+                info = await self.identify(job["ip"], job["mac"])
+                housesync.check_family(job, device_family(info))
+                job["firmware"] = info.get("ver", "")
+                await housesync.verify(self, job, await self.rpc(job["ip"], "Shelly.GetConfig"))
+            else:
+                bucket = housesync.cache(self)
+                target = snapshot(bucket["plan"], job["position"])
+                require(target["device"]["family"] == job["family"] and target["fields"]["topic"] == job["plan"]["topic"],
+                        "Modellwechsel oder Topic-Migration separat durchführen.")
+                require(target["device"].get("profile") == job["plan"].get("profile"), "Betriebsartwechsel eines gebundenen 2PM erfordert separate Migration.")
+                require(bucket["revision"] == d["revision"], "Hausplan wurde erneut geändert.")
+                require(all(self.options[k] == v for k, v in target["network"].items()), "Lokales Standortprofil prüfen.")
+                job["desired"], job["revision"] = target, bucket["revision"]
+                job["plan"].update(target["fields"])
+                for key in ("channel_0", "channel_1", "smoke_expiry"):
+                    if key not in target["fields"]:
+                        job["plan"].pop(key, None)
+                job.update(physical=False, applied="", checked=None)
+                job.pop("primary", None)
+                self.phase(job, "MQTT")
+                self.task = asyncio.create_task(self.run(job))
+            self.save()
+            return {"ok": True}
         if action=="state":
             return dict(aps=[a for a in self.aps if a not in self.db["ignored"] and FACTORY.fullmatch(a)[1].lower() not in jobs],
                         ignored=list(self.db["ignored"]),notice=self.notice,
                         jobs={mac: {key: value for key, value in job.items() if key != "template"} for mac, job in jobs.items()},
-                        busy=bool(busy),
+                        busy=bool(busy), house=bool(self.options.get("house_repo")), house_notice=housesync.cache(self)["notice"],
                         backups=list(self.db["backups"]),profile={k:self.options[k] for k in ("ssid","broker","tls","mqtt_user")})
         if action=="inventory":
             return await self.inventory()
@@ -639,6 +718,15 @@ class Assistant:
                 self.db["ignored"][d["ap"]] = True
             self.save()
         elif action=="start":
+            position = d.get("position")
+            desired = None
+            if position:
+                bucket = housesync.cache(self)
+                require(bucket.get("plan") and d.get("revision") == bucket["revision"], "Hausplan aktualisieren.")
+                desired = snapshot(bucket["plan"], position)
+                require(all(self.options[k] == v for k, v in desired["network"].items()), "Standortprofil und lokale Verbindungseinstellungen weichen ab.")
+                d = {**{k: d.get(k) for k in ("ap", "ip", "expected")}, **desired["fields"],
+                     **{k: self.options[k] for k in ("broker", "ssid", "tls")}, "user": self.options["mqtt_user"]}
             p = plan_fields(d)
             if d.get("topic_mode") == "auto" and d.get("topic") != p["topic"]:
                 raise ValueError("MQTT-Vorschau hat sich geändert. Bitte den Prefix erneut bestätigen.")
@@ -658,6 +746,10 @@ class Assistant:
                 family = device_family(info)
                 if d.get("expected","").lower()!=mac:
                     raise ValueError("MAC für die manuelle Inbetriebnahme stimmt nicht überein.")
+            if desired:
+                actual = "plug" if "plug" in family else family
+                require(position in housesync.available(self, actual), "Planposition belegt oder Modell unpassend.")
+                require(mac not in bucket["stock"], "Hardware bereits im Hausbestand.")
             if mac in jobs:
                 raise ValueError("Vorgang existiert bereits. Bitte fortsetzen.")
             if family == "shelly2pmg4" and not p.get("profile"):
@@ -675,6 +767,16 @@ class Assistant:
             if d.get("source"):
                 template = await self.template({"source":d["source"],"ip":d.get("source_ip","")})
             inv = await self.inventory()
+            if desired:
+                area_ids = {a["area_id"] for a in inv["areas"]}
+                require(all(not area or area in area_ids for area in [p["area"], *desired["areas"].values()]),
+                        "Geplante HA-Bereichs-ID existiert nicht.")
+            if self.options.get("house_repo"):
+                plan = housesync.cache(self).get("plan") or {}
+                for other in plan.get("devices", {}):
+                    topic = snapshot(plan, other)["fields"]["topic"]
+                    require(other == position or not (topic == p["topic"] or topic.startswith(p["topic"] + "/")
+                            or p["topic"].startswith(topic + "/")), "MQTT-Prefix ist im Hausplan reserviert.")
             if any(mac in s["macs"] for s in inv["sources"]):
                 raise ValueError("Dieser Shelly ist bereits in HA registriert.")
             prefix = self.topic_preview(p["topic"], [template["source_topic"]] if template else [])
@@ -684,6 +786,10 @@ class Assistant:
                     message += f" Freier Vorschlag: {prefix['suggestion']}"
                 raise ValueError(message)
             job = dict(mac=mac,ip=ip,ap=ap,plan=p,step=step,error="",entity="",family=family)
+            if self.options.get("house_repo"):
+                job["house_scope"] = self.options["house_repo"] + ":" + self.options.get("house_branch", "main")
+            if desired:
+                job.update(position=position, desired=desired, revision=bucket["revision"])
             if template is not None:
                 job["template"] = {"settings": template["settings"], "model": template["model"]}
                 job["template_skipped"] = template["skipped"]
@@ -758,17 +864,21 @@ def create_app(controller):
             controller.notice = str(e)
         watcher = asyncio.create_task(controller.watch())
         monitor = asyncio.create_task(controller.monitor())
+        sync_task = asyncio.create_task(housesync.worker(controller))
         try:
             yield
         finally:
             watcher.cancel()
-            for task in (watcher,monitor,controller.task):
+            for task in (watcher,monitor,sync_task,controller.task):
                 if task:
                     task.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
                         await task
             await controller.http.close()
     app.cleanup_ctx.append(ctx)
+    async def planner(request):
+        return web.FileResponse(Path(__file__).with_name("planner.html"))
+    app.router.add_get("/planner", planner)
     app.router.add_get("/",page)
     app.router.add_post("/api/{action}",api)
     return app

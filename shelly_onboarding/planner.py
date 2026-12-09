@@ -1,0 +1,86 @@
+"""Standalone web planner, also served inside HA Ingress."""
+import hmac
+import os
+from pathlib import Path
+import aiohttp
+from aiohttp import web
+from house import EMPTY, MODELS, PLAN, STOCK, Repository, effective, require, validate, snapshot, digest
+
+
+REPO_KEY = web.AppKey("repo", Repository)
+
+
+async def planner_action(repo, action, data):
+    if action != "preview":
+        await repo.check()
+    if action == "load":
+        plan, revision = await repo.read(PLAN, EMPTY)
+        if revision:
+            validate(plan)
+        stock, _ = await repo.read(STOCK, {})
+        return dict(plan=plan, revision=revision, stock=stock, models=MODELS, scope=repo.base + ":" + repo.branch,
+                    hashes={k: digest(snapshot(plan, k)) for k in plan["devices"]})
+    plan = validate(data["plan"])
+    previews = {key: effective(plan, device)["topic"] for key, device in plan["devices"].items()}
+    if action == "publish":
+        stock, _ = await repo.read(STOCK, {})
+        for mac, item in stock.items():
+            key = item.get("position")
+            reserved = item.get("topic")
+            if reserved:
+                for pos, topic in previews.items():
+                    if pos in (key, "geraet-" + mac):
+                        continue
+                    require(not (topic == reserved or topic.startswith(reserved + "/") or reserved.startswith(topic + "/")),
+                            "MQTT-Prefix bereits im Gerätebestand belegt: " + reserved)
+            if key:
+                require(key in previews and previews[key] == item["topic"] and
+                        plan["devices"][key]["family"] == item["family"],
+                        "Gebundene Position, Modell und MQTT-Prefix beibehalten: " + key)
+        revision = await repo.write(PLAN, plan, data["revision"], "Hausplan freigeben")
+        return dict(revision=revision, previews=previews)
+    require(action == "preview", "Unbekannte Aktion.")
+    return dict(previews=previews)
+
+
+def server():
+    from aiohttp import BasicAuth
+    password = os.environ["HOUSE_PASSWORD"]
+    require(len(password) >= 16, "HOUSE_PASSWORD benötigt mindestens 16 Zeichen.")
+
+    @web.middleware
+    async def auth(request, handler):
+        try:
+            given = BasicAuth.decode(request.headers.get("Authorization", ""))
+            ok = hmac.compare_digest(given.password.encode(), password.encode()) and given.login == "planer"
+        except ValueError:
+            ok = False
+        if not ok:
+            raise web.HTTPUnauthorized(headers={"WWW-Authenticate": 'Basic realm="Hausplan", charset="UTF-8"'})
+        return await handler(request)
+
+    app = web.Application(middlewares=[auth])
+    async def setup(app):
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as http:
+            app[REPO_KEY] = Repository(http, os.environ["HOUSE_REPO"], os.environ["HOUSE_TOKEN"],
+                                     os.environ.get("HOUSE_BRANCH", "main"))
+            yield
+    async def page(request):
+        return web.FileResponse(Path(__file__).with_name("planner.html"))
+    async def action(request):
+        require_json = request.content_type == "application/json" and request.headers.get("X-Onboarding") == "1"
+        if not require_json:
+            raise web.HTTPForbidden()
+        try:
+            result = await planner_action(app[REPO_KEY], request.match_info["action"], await request.json())
+            return web.json_response(result, headers={"Cache-Control": "no-store"})
+        except (ValueError, KeyError, TypeError, TimeoutError, aiohttp.ClientError) as error:
+            return web.json_response({"error": str(error) or "GitHub nicht erreichbar."}, status=400)
+    app.cleanup_ctx.append(setup)
+    app.router.add_get("/", page)
+    app.router.add_post("/api/house-{action}", action)
+    return app
+
+
+if __name__ == "__main__":
+    web.run_app(server(), host=os.environ.get("HOUSE_BIND", "127.0.0.1"), port=8100, access_log=None)
