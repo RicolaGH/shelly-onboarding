@@ -1,4 +1,4 @@
-"""SmartHomeMaster 0.4.0. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.4.1. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
 import html
@@ -20,6 +20,7 @@ sys.path.insert(0, str(HA))
 from house import Repository, require
 from planner import planner_action
 from registry_store import Directory, clean
+from registry_sync import GitHubRegistry, Sync, credentials, restore, separate
 
 
 PRINCIPAL = web.RequestKey("principal", str)
@@ -62,7 +63,41 @@ def summary(state):
     return dict(planned=len(devices), done=done, status=status, revision=state["revision"][:8])
 
 
-def create(directory, origin, repo_factory=SiteRepo):
+def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegistry):
+    sync = Sync(directory)
+    sync_lock = asyncio.Lock()
+
+    async def reconcile(settings=None):
+        config = sync.config()
+        if not config and not settings:
+            return
+        try:
+            await sync.run(remote_factory(http, {**(config or {}), **(settings or {})}), settings)
+            summaries.clear()
+        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError) as exc:
+            sync.error = str(exc) if isinstance(exc, ValueError) else "GitHub-Abgleich fehlgeschlagen. Erneut versuchen."
+            if settings:
+                raise ValueError(sync.error) from None
+
+    def check_version(body):
+        if sync.config():
+            require(body.get("version") == sync.status()["version"],
+                    "Verzeichnis inzwischen geändert. Liste neu laden und Eingabe prüfen.")
+
+    async def sync_action(request):
+        authorize(request[PRINCIPAL], "manage")
+        async with sync_lock:
+            if request.path == "/api/connect":
+                await reconcile(credentials(request[BODY]))
+            else:
+                await reconcile()
+            return web.json_response(sync.status())
+
+    async def backup(request):
+        authorize(request[PRINCIPAL], "manage")
+        return web.Response(body=sync.export(), content_type="application/octet-stream",
+                            headers={"Content-Disposition":"attachment; filename=registry.enc"})
+
     sessions = {}
     summaries = {}
     next_login = 0
@@ -123,6 +158,8 @@ def create(directory, origin, repo_factory=SiteRepo):
         password = request[BODY].get("password")
         if not isinstance(password, str) or not await asyncio.to_thread(directory.authenticate, password):
             return web.json_response({"error":"Anmeldung fehlgeschlagen."}, status=401)
+        async with sync_lock:
+            await reconcile()
         for key in list(sessions):
             if sessions[key] <= now:
                 sessions.pop(key)
@@ -144,12 +181,16 @@ def create(directory, origin, repo_factory=SiteRepo):
     async def listing(request):
         authorize(request[PRINCIPAL], "directory")
         data = directory.read()
-        return web.json_response(dict(customers=data["customers"], sites={
+        return web.json_response(dict(sync=sync.status(), customers=data["customers"], sites={
             k:{f:v[f] for f in ("name","customer","repo","branch")} for k,v in data["sites"].items()}))
 
     async def save_customer(request):
         authorize(request[PRINCIPAL], "manage")
-        return web.json_response({"id":directory.save_customer(request[BODY])})
+        async with sync_lock:
+            check_version(request[BODY])
+            key = directory.save_customer(request[BODY])
+            await reconcile()
+            return web.json_response({"id":key})
 
     async def save_site(request):
         authorize(request[PRINCIPAL], "manage")
@@ -170,7 +211,13 @@ def create(directory, origin, repo_factory=SiteRepo):
         repo = repo_factory(http, item)
         state = await planner_action(repo, "load", {})
         item["github_id"] = repo.github_id
-        key = directory.save_site(item, existing)
+        async with sync_lock:
+            check_version(body)
+            config = sync.config()
+            if config:
+                separate({"sites":{"candidate":item}}, config)
+            key = directory.save_site(item, existing)
+            await reconcile()
         summaries[key] = (time.monotonic(), summary(state))
         return web.json_response({"id":key, **summary(state)})
 
@@ -188,7 +235,7 @@ def create(directory, origin, repo_factory=SiteRepo):
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
             page = (HA / "planner.html").read_text(encoding="utf-8")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.3.3", "Zentrale 0.4.0 · Hausplan 0.3.3")
+            page = page.replace("Version 0.3.3", "Zentrale 0.4.1 · Hausplan 0.3.3")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -212,11 +259,34 @@ def create(directory, origin, repo_factory=SiteRepo):
     app.router.add_post("/api/logout", logout)
     app.router.add_get("/", home)
     app.router.add_post("/api/list", listing)
+    app.router.add_post("/api/connect", sync_action)
+    app.router.add_post("/api/sync", sync_action)
+    app.router.add_post("/api/backup", backup)
     app.router.add_post("/api/customer", save_customer)
     app.router.add_post("/api/site", save_site)
     app.router.add_get("/sites/{site}/", site)
     app.router.add_post("/sites/{site}/api/house-{action}", site)
     return app
+
+
+async def recover(file):
+    require(not file.exists(), "kunden.db existiert bereits. Wiederherstellung abgebrochen.")
+    source = input("Sicherung von GitHub (G) oder Datei (D)? ").strip().upper()
+    config = sha = None
+    if source == "G":
+        config = credentials(dict(repo=input("Privates Repository (Eigentümer/Name) > ").strip(),
+                                  branch=input("Branch [main] > ").strip() or "main",
+                                  token=getpass.getpass("GitHub-Token > ").strip()))
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as http:
+            blob,sha,identity = await GitHubRegistry(http,config).fetch()
+            require(blob, "Keine registry.enc im angegebenen Repository.")
+            config["github_id"] = identity
+    elif source == "D":
+        blob = Path(input("Pfad zur Sicherungsdatei > ").strip().strip('"')).read_bytes()
+    else:
+        raise ValueError("Bitte G oder D wählen.")
+    restore(file, getpass.getpass("Bisheriges Masterpasswort > "), blob, config, sha)
+    print("Wiederherstellung abgeschlossen. Jetzt Start.cmd öffnen.")
 
 
 def main():
@@ -227,10 +297,13 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.4.0 ·", file)
+    print("SmartHomeMaster 0.4.1 ·", file)
+    if sys.argv[1:] == ["--restore"]:
+        asyncio.run(recover(file))
+        return
     new = not file.exists()
     if new:
-        print("Erster Start. Neues Masterpasswort wählen und sicher aufbewahren. Mindestens 16 Zeichen.")
+        print("Bei Rechnerwechsel jetzt mit Strg+C abbrechen und Wiederherstellen.cmd starten.\nErster Start. Neues Masterpasswort wählen und sicher aufbewahren. Mindestens 16 Zeichen.")
     password = getpass.getpass("Masterpasswort (Eingabe bleibt unsichtbar) > ")
     if new:
         require(password == getpass.getpass("Masterpasswort wiederholen > "), "Passwörter stimmen nicht überein.")
@@ -250,5 +323,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, aiohttp.ClientError) as exc:
         sys.exit(str(exc))

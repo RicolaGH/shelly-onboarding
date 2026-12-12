@@ -27,13 +27,13 @@ def customer(data):
 
 
 class Directory:
-    def __init__(self, path, password):
+    def __init__(self, path, password, initial=None):
         if len(password) < 16:
             raise ValueError("Das Masterpasswort benötigt mindestens 16 Zeichen.")
         self.db = sqlite3.connect(path)
         try:
             self.db.execute("CREATE TABLE IF NOT EXISTS vault(id INTEGER PRIMARY KEY CHECK(id=1),salt BLOB,data BLOB)")
-            salt = secrets.token_bytes(16)
+            salt = initial[0] if initial else secrets.token_bytes(16)
             row = self.db.execute("SELECT salt FROM vault").fetchone()
             self.salt = row[0] if row else salt
             key = derive(password, self.salt)
@@ -41,7 +41,7 @@ class Directory:
             self.verifier = hashlib.sha256(key).digest()
             if not row:
                 with self.db:
-                    self.db.execute("INSERT INTO vault VALUES (1,?,?)", (salt, self.encode(
+                    self.db.execute("INSERT INTO vault VALUES (1,?,?)", (salt, initial[1] if initial else self.encode(
                         dict(version=1, customers={}, sites={}))))
             self.read()
         except Exception:

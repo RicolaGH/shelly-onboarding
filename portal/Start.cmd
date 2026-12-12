@@ -9,7 +9,7 @@ if not exist "%ENV%\ready040" (
   "%ENV%\Scripts\python.exe" -m pip install -r requirements.txt || goto :failed
   echo ok>"%ENV%\ready040"
 )
-"%ENV%\Scripts\python.exe" service.py
+"%ENV%\Scripts\python.exe" service.py %1
 if errorlevel 1 goto :failed
 exit /b
 :missing

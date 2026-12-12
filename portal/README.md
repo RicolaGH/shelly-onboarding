@@ -1,6 +1,8 @@
-# SmartHomeMaster · Service-Zentrale 0.4.0
+# SmartHomeMaster · Service-Zentrale 0.4.1
 
 Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.3.3 aus demselben Quellpaket. Für diese Version ist kein neues HA-Update notwendig.
+
+**Rechnerwechsel:** Vor dem ersten Start die Anleitung zur Wiederherstellung unten beachten.
 
 ## Windows-Schnellstart
 
@@ -9,6 +11,32 @@ Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte 
 3. `portal/Start.cmd` doppelt anklicken. Beim ersten Start werden die Pakete in einer eigenen Python-Umgebung unter `%LOCALAPPDATA%\SmartHomeMaster\venv040` installiert.
 4. Ein eigenes starkes Masterpasswort mit mindestens 16 Zeichen wählen, zweimal eingeben und im Passwortmanager sichern. Die Eingabe bleibt unsichtbar. Es gibt keine Rücksetzfunktion für das verschlüsselte Verzeichnis.
 5. [Lokale Zentrale öffnen](http://127.0.0.1:8410/) und mit demselben Passwort anmelden. Das Startfenster geöffnet lassen. Zum Beenden abmelden und im Startfenster Strg+C drücken.
+
+## Update von 0.4.0 und GitHub-Sicherung
+
+Die Zentrale behält das lokale Arbeitsverzeichnis. Eine Kopie des verschlüsselten Kundenverzeichnisses kann über ein eigenes privates Repository abgeglichen werden. Die HA-App und die Haus-Repositories bleiben unverändert.
+
+1. Bei einem Update die laufende Zentrale mit Strg+C beenden und die bisherige `kunden.db` separat sichern. Das neue Archiv in einen frischen Ordner entpacken. Auf demselben Rechner `portal/Start.cmd` mit dem bisherigen Masterpasswort starten. Die vorhandenen Daten aus `%USERPROFILE%\.smarthomemaster` bzw. `SHM_DATA` werden weiterverwendet. Bei unerwarteter Ersteinrichtung abbrechen und den Pfad prüfen.
+2. **Verschlüsselte Sicherung speichern** anklicken. Die heruntergeladene Datei separat aufbewahren. Sie enthält Kunden, Standorte und Zugangstokens zu den Haus-Repositories. Für jede Sicherung ist das bisherige Masterpasswort erforderlich.
+3. [Privates Repository anlegen](https://github.com/new), beispielsweise `SmartHomeMaster-Zentrale`, mit README und Branch `main`. Zugriff nur für den Betreiber. Kein Haus- oder Code-Repository dafür verwenden.
+4. [Fine-grained Token erstellen](https://github.com/settings/personal-access-tokens/new). Ausschließlich das zentrale Repository auswählen und **Contents → Read and write** vergeben. Keine Tokens in Git-Dateien oder Chatnachrichten eintragen.
+5. In der Zentrale **GitHub verbinden** wählen, `Eigentümer/SmartHomeMaster-Zentrale`, Branch und Token eingeben. **Verbinden und abgleichen** legt `registry.enc` an. Prüfen, ob **Abgeglichen** und ein aktueller Zeitpunkt angezeigt werden. Das Repository dauerhaft privat halten.
+6. Bei jeder Anmeldung und beim Speichern von Kunden oder Standorten erfolgt ein Abgleich. **Jetzt abgleichen** vor dem Wechsel zwischen Rechnern oder nach einem Verbindungsfehler verwenden. **Liste neu laden** aktualisiert nur die Übersicht und die Hausstände. Die Oberfläche zeigt den letzten erfolgreichen Abgleich an. Es gibt keinen permanenten Hintergrunddienst.
+
+Der zentrale Token liegt nur in der lokalen verschlüsselten Datenbank. Bei Ablauf über **Token ersetzen** aktualisieren. Die verschlüsselten Exporte enthalten den Salt und den authentifizierten Verzeichnisdatensatz. Masterpasswort und zentraler Zugriffstoken werden nicht exportiert. Die Hauspläne und Gerätebestände liegen separat in ihren jeweiligen Repositories. Eine unabhängige Kopie der Sicherung und Zugang zum Passwortmanager auch bei Laptopverlust vorsehen. GitHub behält die Versionshistorie einschließlich früherer verschlüsselter Zugangsdaten. Nicht mehr benötigte Tokens widerrufen.
+
+### Wiederherstellen auf einem neuen Rechner
+
+1. Python und das vollständige Programm bereitstellen. Vor dem ersten Start **portal/Wiederherstellen.cmd** ausführen. Unter Linux im Projektordner `python portal/service.py --restore` mit den installierten Abhängigkeiten verwenden.
+2. **G** lädt aus GitHub. Repository, Branch, eigenen gültigen zentralen Token und bisheriges Masterpasswort eingeben. **D** liest eine heruntergeladene Sicherungsdatei anhand ihres Pfads und des bisherigen Masterpassworts. Eine Dateiwiederherstellung startet zunächst lokal. Für eine bestehende aktuellere GitHub-Sicherung G bevorzugen.
+3. Nach erfolgreicher Prüfung **Start.cmd** starten und anmelden. Bei G bleibt der Abgleich eingerichtet. Bei D kann eine identische GitHub-Datei oder ein neues privates Repository verbunden werden.
+4. Existiert schon eine `kunden.db`, wird die Wiederherstellung abgebrochen. Für einen Test ein leeres Verzeichnis über `SHM_DATA` angeben. Die vorhandene Datenbank nicht löschen.
+
+### Fehlerfälle
+
+- **Abgleich offen** bedeutet, dass die lokale Änderung noch keine Bestätigung von GitHub hat. Verbindung und Token prüfen, dann **Jetzt abgleichen**. Das Anlegen oder Prüfen eines Standorts benötigt Zugriff auf das jeweilige Haus-Repository.
+- **Konflikt** bedeutet, dass sich beide Stände seit der letzten Synchronisation geändert haben. Die Anwendung überschreibt keinen davon. Zuerst eine verschlüsselte lokale Sicherung herunterladen. Die lokale Änderung dokumentieren und den GitHub-Stand in einem separaten, leeren Datenverzeichnis wiederherstellen. Abweichungen prüfen und gewünschte Änderungen dort manuell übernehmen. Anschließend nur den abgeglichenen Stand weiterverwenden. Vor dem Wechsel zwischen Datenverzeichnissen den Dienst beenden.
+- Eine fremde, beschädigte oder unerwartet fehlende Sicherung stoppt den Abgleich. Ein bestehender GitHub-Stand wird beim ersten Verbinden nur akzeptiert, wenn er exakt mit dem lokalen Export übereinstimmt. Die maximale GitHub-Exportgröße beträgt 1.000.000 Bytes. Manuelle Sicherungen bleiben unabhängig davon möglich.
 
 ## Ersten Standort anbinden
 

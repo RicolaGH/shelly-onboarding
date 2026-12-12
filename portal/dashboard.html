@@ -30,7 +30,7 @@ dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b
 footer{padding:24px 0;color:#516c66;font-size:13px}
 @media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.4.0</small><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.4.1</small><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <form class="panel" id="login" hidden>
 <h1>Anmelden</h1><p class="sub">Kundenverwaltung für den Betreiber</p>
@@ -39,12 +39,26 @@ footer{padding:24px 0;color:#516c66;font-size:13px}
 </form>
 <section id="dashboard" hidden>
 <div class="row"><div><h1>Kunden &amp; Standorte</h1><p class="sub" id="count"></p></div><button class="primary" id="add">+ Kunde anlegen</button></div>
+<section class="panel" aria-label="Kundendaten sichern">
+<div class="actions"><strong>Kundenverzeichnis</strong><span id="syncState" role="status" class="tag">Wird geprüft …</span></div>
+<p class="sub" style="margin:8px 0 14px" id="syncDetails"></p>
+<div class="actions"><button id="syncNow" class="primary" hidden>Jetzt abgleichen</button><button id="configure">GitHub verbinden</button><button id="backup">Verschlüsselte Sicherung speichern</button></div>
+</section>
 <div class="row"><input type="search" id="query" placeholder="Kunde, Nummer oder Standort suchen" aria-label="Suche"><button id="refresh">Liste neu laden</button></div>
 <p class="error" id="message" role="status"></p><div id="list"></div>
 <div class="panel" id="empty" hidden><h2>Noch keine Kunden</h2><p class="sub">Lege zuerst einen Kunden an. Verbinde anschließend das private Repository des ersten Hauses.</p><button id="first">Ersten Kunden anlegen</button></div>
 <footer>Die Übersicht zeigt den zuletzt abgerufenen GitHub-Stand. „Liste neu laden“ fragt alle Standorte erneut ab. Entwürfe im Hausplan bleiben bis zur Freigabe im aktuellen Tab.</footer>
 </section>
 </main>
+<dialog id="central"><form id="centralForm" autocomplete="off">
+<h2>Zentrale verbinden</h2>
+<p class="sub">Eigenes privates Repository mit README verwenden. Beim ersten Verbinden wird das Kundenverzeichnis inklusive Standortzugängen verschlüsselt als registry.enc hochgeladen.</p>
+<label>GitHub-Repository<input name="repo" required maxlength="100" placeholder="Eigentümer/SmartHomeMaster-Zentrale"></label>
+<label>Branch<input name="branch" required maxlength="100" value="main"></label>
+<label>Separater GitHub-Token<input name="token" type="password" autocomplete="new-password" required></label>
+<small>Nur für die Zentrale mit „Contents – Read and write“. Bei einem Rechnerwechsel zuerst Wiederherstellen.cmd nutzen.</small>
+<output class="error"></output><div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Verbinden und abgleichen</button></div>
+</form></dialog>
 <dialog id="client"><form id="customerForm">
 <h2>Kundendaten</h2>
 <label>Kundennummer<input name="number" maxlength="100" required placeholder="K-001"></label>
@@ -87,7 +101,8 @@ function edit(form,values,save){
  const dialog=form.parentElement;form.reset();form.querySelector('output').textContent='';
  for(const input of form.querySelectorAll('input'))if(values[input.name]!=null)input.value=values[input.name];
  dialog.onclose=()=>form.reset();
- submit(form,async v=>{await save(v);dialog.close();await refresh()});dialog.showModal()
+ const version=data.sync.version;
+ submit(form,async v=>{await save({...v,version});dialog.close();await refresh()});dialog.showModal()
 }
 function customer(id){
  edit($('customerForm'),data.customers[id]||{},v=>api('/api/customer',{...v,id}))
@@ -108,6 +123,33 @@ function showStats(el,info){
  el.append(element('span',info.status,'tag'+(['Abweichung','Planänderung offen'].includes(info.status)?' warn':'')),
  element('small',info.done+' von '+info.planned+' eingerichtet'+(info.revision?' · '+info.revision:'')))
 }
+function syncStatus(info){
+ const configured=!!info.repo;
+ $('configure').textContent=configured?'Token ersetzen':'GitHub verbinden';
+ $('syncNow').hidden=!configured;
+ $('syncState').className='tag'+(info.dirty||info.error||!configured?' warn':'');
+ $('syncState').textContent=info.dirty?'Lokal gespeichert · Abgleich offen':info.error?'Abgleich fehlgeschlagen':configured?'Abgeglichen':'Nur lokal';
+ $('syncDetails').textContent=[info.repo,info.last?'Letzter Erfolg am '+new Date(info.last*1000).toLocaleString('de-DE'):'Noch keine GitHub-Sicherung eingerichtet.',info.error].filter(Boolean).join(' · ');
+}
+$('configure').onclick=()=>{
+ const form=$('centralForm');
+ form.elements.repo.readOnly=form.elements.branch.readOnly=!!data.sync.repo;
+ edit(form,data.sync,v=>api('/api/connect',v))
+};
+$('syncNow').onclick=async()=>{
+ $('syncNow').disabled=true;
+ try{await api('/api/sync');await refresh()}catch(e){$('message').textContent=e.message}
+ finally{$('syncNow').disabled=false}
+};
+$('backup').onclick=async()=>{
+ try{
+  const response=await fetch('/api/backup',{method:'POST',headers:{'X-Onboarding':'1','Content-Type':'application/json'},body:'{}'});
+  if(!response.ok)throw Error('Sicherung fehlgeschlagen. Bitte erneut anmelden.');
+  const url=URL.createObjectURL(await response.blob());
+  const a=document.createElement('a');a.href=url;a.download='registry-'+new Date().toISOString().replace(/[:.]/g,'-')+'.enc';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }catch(e){$('message').textContent=e.message}
+};
 function render(){
  const list=$('list'),q=$('query').value.toLowerCase().trim();list.replaceChildren();
  const customers=Object.entries(data.customers).sort((a,b)=>a[1].name.localeCompare(b[1].name,'de'));
@@ -134,7 +176,7 @@ function render(){
 }
 async function refresh(force=false){
  const run=++epoch;$('message').textContent='';
- try{const result=await api('/api/list');if(run!==epoch)return;data=result;stats={};render();
+ try{const result=await api('/api/list');if(run!==epoch)return;data=result;stats={};syncStatus(data.sync);render();
  const queue=Object.keys(data.sites);
  async function worker(){
   while(run===epoch&&queue.length){
