@@ -1,5 +1,7 @@
 """Standalone web planner, also served inside HA Ingress."""
 import hmac
+from copy import deepcopy
+from logic import mqtt_segment, mqtt_topic
 from catalog import CATALOG
 import os
 from pathlib import Path
@@ -9,6 +11,22 @@ from house import EMPTY, MODELS, PLAN, STOCK, Repository, effective, require, va
 
 
 REPO_KEY = web.AppKey("repo", Repository)
+
+
+def functional_topic(plan, device):
+    room = plan["rooms"][device["room"]]
+    name = device["name"].strip()
+    root = device["category"] + "_" + "_".join(room["name"].split())
+    # Strip only a complete generated prefix, never part of a free-form name.
+    if name.casefold() == root.casefold():
+        suffix = "1"
+    elif name.casefold().startswith(root.casefold() + "_"):
+        suffix = name[len(root)+1:]
+    else:
+        suffix = name
+    require(mqtt_segment(suffix), "Bitte eine gültige MQTT-Endung im Gerätenamen angeben.")
+    return mqtt_topic(dict(topic_mode="auto", category=device["category"], name=suffix,
+                           mqtt_floor=room["floor"], mqtt_room=room["name"]), full_floor=True)
 
 
 async def planner_action(repo, action, data):
@@ -21,7 +39,14 @@ async def planner_action(repo, action, data):
         stock, _ = await repo.read(STOCK, {})
         return dict(plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
                     hashes={k: digest(snapshot(plan, k)) for k in plan["devices"]})
-    plan = validate(data["plan"])
+    plan = data["plan"]
+    if action == "preview" and data.get("functional"):
+        plan = deepcopy(plan)
+        for key in data["functional"]:
+            device = plan["devices"][key]
+            require(not device.get("topic"), "Festen MQTT-Prefix zuerst entfernen.")
+            device["topic"] = functional_topic(plan, device)
+    validate(plan)
     previews = {key: effective(plan, device)["topic"] for key, device in plan["devices"].items()}
     if action == "publish":
         stock, _ = await repo.read(STOCK, {})

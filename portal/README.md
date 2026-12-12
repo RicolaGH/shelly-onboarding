@@ -1,6 +1,6 @@
-# SmartHomeMaster · Service-Zentrale 0.5.0
+# SmartHomeMaster · Service-Zentrale 0.5.1
 
-Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.5.0 aus demselben Quellpaket. Zur Nutzung der neuen Oberfläche in Home Assistant die App ebenfalls auf 0.5.0 aktualisieren. Der bestehende Plan bleibt mit der HA-App 0.3.3 lesbar.
+Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.5.1 aus demselben Quellpaket. Zur Nutzung der neuen Oberfläche in Home Assistant die App ebenfalls auf 0.5.1 aktualisieren. Der bestehende Plan bleibt mit der HA-App 0.3.3 lesbar.
 
 **Rechnerwechsel:** Vor dem ersten Start die Anleitung zur Wiederherstellung unten beachten.
 
@@ -11,6 +11,10 @@ Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte 
 3. `portal/Start.cmd` doppelt anklicken. Beim ersten Start werden die Pakete in einer eigenen Python-Umgebung unter `%LOCALAPPDATA%\SmartHomeMaster\venv040` installiert.
 4. Ein eigenes starkes Masterpasswort mit mindestens 16 Zeichen wählen, zweimal eingeben und im Passwortmanager sichern. Die Eingabe bleibt unsichtbar. Es gibt keine Rücksetzfunktion für das verschlüsselte Verzeichnis.
 5. [Lokale Zentrale öffnen](http://127.0.0.1:8410/) und mit demselben Passwort anmelden. Das Startfenster geöffnet lassen. Zum Beenden abmelden und im Startfenster Strg+C drücken.
+
+## Update von 0.5.0
+
+Offene Serienvorschauen vor dem Schließen sichern oder die gewünschten Mengen notieren. Nur freigegebene Hauspläne sind auf GitHub gespeichert. Einen übernommenen, noch offenen Entwurf bei Bedarf vor dem Schließen freigeben. Die laufende Zentrale mit Strg+C beenden und die neue Version über `portal/Start.cmd` aus dem entpackten Archiv öffnen. Die bisherige Datenbank weiterverwenden. Vorhandene Geräte bleiben unverändert. Zum gezielten Wechsel siehe [Namen und MQTT](../HAUSPLAN.md).
 
 ## Umstieg von 0.4.2 und eigene Vorlagen
 

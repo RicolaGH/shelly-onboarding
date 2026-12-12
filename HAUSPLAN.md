@@ -1,4 +1,4 @@
-# Hausplan einrichten · 0.5.0
+# Hausplan einrichten · 0.5.1
 
 Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
 
@@ -27,7 +27,24 @@ export HOUSE_PASSWORD
 
 Der Server lauscht auf `127.0.0.1:8100`. Benutzername `planer`, eigenes Passwort mit mindestens 16 Zeichen. Für Zugriff über das Internet einen HTTPS-Reverse-Proxy auf diesem Host vorschalten. Zugangsdaten serverseitig hinterlegen. Browser und HA kommunizieren unabhängig mit ihrem jeweiligen Server. Alternativ lässt sich das App-Dockerimage mit dem Einstiegspunkt `python /app/planner.py` und den gleichen Umgebungsvariablen nutzen. Im Container `HOUSE_BIND=0.0.0.0` setzen und den Port auf dem Host nur an Loopback bzw. das interne Proxy-Netz binden. Ein Webplaner pro Standort. Für mehrere Kunden und Standorte mit einem Betreiberzugang gibt es die [Service-Zentrale](portal/README.md).
 
-## Planung mit Version 0.5.0
+## Funktionsbezogene MQTT-Prefixe ab 0.5.1
+
+Neue Geräte verwenden die Regel **Funktion oder Nummer**. Der Montageort bestimmt Etage und Raum. Der vollständige Gerätename bleibt sichtbar.
+
+| Gerätename | MQTT-Prefix |
+|---|---|
+| Rollo_Schlafzimmer | `shellies/Erdgeschoss/Schlafzimmer/Rollo/1` |
+| Rollo_Bad_2 | `shellies/Erdgeschoss/Bad/Rollo/2` |
+| Rollo_Wohnküche_Süd_links | `shellies/Erdgeschoss/Wohnkueche/Rollo/SuedLinks` |
+
+Die automatische Endung entfernt den kompletten Vorsatz aus Geräteart und Raum einschließlich Unterstrich. Ein frei gewählter Name ohne diesen Vorsatz wird als Ganzes normalisiert. Der geprüfte Prefix wird bei Übernahme als fester Prefix im bisherigen Planformat gespeichert. Spätere Änderungen am Anzeigenamen ändern ihn nicht von selbst. Über **Bearbeiten → MQTT-Namensregel** lässt sich bei ungebundenen Geräten wieder **Funktion oder Nummer** wählen.
+
+- Für neue Geräte **Serie** wählen und die zusätzliche Anzahl je Raum eintragen. Nach **Vorschau prüfen** die Namen direkt bearbeiten. Gleiche Endungen im selben MQTT-Pfad blockieren die Übernahme.
+- Bereits vorhandene Geräte über **Namen & MQTT** bearbeiten. Kontrolliere die Auswahl und die bisherigen und neuen Prefixe. **Alle ohne festen Prefix markieren** wählt die bisher automatisch benannten Positionen aus. Eine Namenseingabe markiert die jeweilige Zeile. Gebundene Geräte stehen hier nicht zur Auswahl.
+- **In Entwurf übernehmen** ändert nur den Entwurf. Nach Kontrolle **Hausplan freigeben**. Prüfe vor dem Wechsel, ob bereits externe Automationen auf die alten Pfade verweisen.
+- In der Raumansicht lassen sich Räume einzeln einklappen. Das Menü **•••** enthält die Aktionen für Räume und Geräte. Modell- und Statusfilter betreffen die Anzeige. Die Stückliste zählt weiterhin den gesamten Plan.
+
+## Planung mit Version 0.5.1
 
 - **Räume** gruppiert Geräte nach Etage und Montageort. Unter jedem Gerät stehen die Kanäle mit ihrem Zielraum. **+ Gerät** in einer Raumzeile übernimmt den Montageort.
 - **Geräte** zeigt alle Planpositionen alphabetisch. **Duplizieren** kopiert Modell, Einstellungen und Kanäle in ein bearbeitbares Formular. Name und MQTT-Prefix werden neu vorgeschlagen. Kontrolliere abweichende Zielräume und benutzerdefinierte Kanalnamen.

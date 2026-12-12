@@ -229,3 +229,40 @@ class House(unittest.IsolatedAsyncioTestCase):
         result = await planner_action(self.repo,"preview",dict(plan=batch))
         self.assertEqual(len(set(result["previews"].values())),3)
         self.assertEqual(self.repo.writes,0)
+
+    async def test_functional_suffixes_and_legacy_positions(self):
+        plan = deepcopy(SITE)
+        plan["rooms"]["w"].update(floor="Erdgeschoss", name="Wohnküche")
+        names = {"one":"Rollo_Wohnküche", "two":"Rollo_Wohnküche_2",
+                 "east":"Rollo_Wohnküche_Süd_links", "door":"Rollo_Wohnküche_Terrasse"}
+        for k, name in names.items():
+            plan["devices"][k] = dict(family="shelly2pmg4", name=name, room="w",
+                                      profile="cover", category="Rollo", full_floor=True)
+        old = deepcopy(plan)
+        result = await planner_action(self.repo, "preview", dict(plan=plan,functional=list(names)))
+        self.assertEqual(plan, old)
+        self.assertEqual(result["previews"]["fenster"],house.effective(plan,plan["devices"]["fenster"])["topic"])
+        for k, suffix in zip(names,("1","2","SuedLinks","Terrasse")):
+            prefix = "shellies/Erdgeschoss/Wohnkueche/Rollo/"+suffix
+            self.assertEqual(result["previews"][k],prefix)
+            plan["devices"][k]["topic"] = prefix
+        published = await planner_action(self.repo, "publish", dict(plan=plan, revision="r1"))
+        self.assertEqual(result["previews"],published["previews"])
+
+    async def test_suffix_collision_and_bound_topic(self):
+        plan = deepcopy(SITE)
+        for k, name in [("a","Rollo_Küche_links"),("b","Rollo_Küche_Links")]:
+            plan["devices"][k] = dict(family="shelly2pmg4", name=name, room="k",
+                                      profile="cover", category="Rollo")
+        with self.assertRaisesRegex(ValueError,"MQTT-Prefix"):
+            await planner_action(self.repo,"preview",dict(plan=plan,functional=["a","b"]))
+        plan = deepcopy(SITE)
+        item = plan["devices"]["fenster"]
+        old = house.effective(plan,item)["topic"]
+        self.repo.files[house.STOCK] = ({MAC:dict(position="fenster",family="plug",topic=old)},"s")
+        item["topic"]="shellies/EG/Kueche/Licht/1"
+        with self.assertRaisesRegex(ValueError,"Festen MQTT"):
+            await planner_action(self.repo,"preview",dict(plan=plan,functional=["fenster"]))
+        with self.assertRaisesRegex(ValueError,"Gebundene Position"):
+            await planner_action(self.repo,"publish",dict(plan=plan,revision="r1"))
+        self.assertEqual(self.repo.writes,0)
