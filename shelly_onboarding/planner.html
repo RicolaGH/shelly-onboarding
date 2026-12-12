@@ -15,6 +15,15 @@ function btn(text,fn){const b=node('button',text);b.type='button';b.onclick=fn;r
 function notify(text){$('notice').textContent=text}
 async function api(action,body={}){const r=await fetch('api/house-'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Onboarding':'1'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
 function guard(fn){return async e=>{e?.preventDefault();try{await fn()}catch(err){notify(err.message)}}}
+function newUUID(){
+ // Local HTTP (including HA Ingress) can lack randomUUID even in modern browsers.
+ if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ const bytes=crypto.getRandomValues(new Uint8Array(16));
+ bytes[6]=(bytes[6]&0x0f)|0x40;
+ bytes[8]=(bytes[8]&0x3f)|0x80;
+ const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
 function rooms(select,current){select.replaceChildren(...Object.entries(plan.rooms).map(([k,r])=>new Option(r.floor+' · '+r.name,k)));if(current)select.value=current}
 function roomText(id){const r=plan.rooms[id];return r?r.floor+' · '+r.name:'Raum offen'}
 function draftKey(){return 'shelly-house-draft:'+location.pathname+':'+scope}
@@ -51,8 +60,8 @@ function render(){
 async function load(restore=false){const data=await api('load');({plan,revision,stock,models,hashes,scope}=data);
  let restored=false;const saved=localStorage.getItem(draftKey());if(restore&&saved){const draft=JSON.parse(saved);if(draft.revision===revision){plan=draft.plan;restored=true}else{notify('Freigabe inzwischen geändert. Gespeicherter Entwurf benötigt Abgleich.');}}
  $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();edit();$('editor').open=false;if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!saved)notify('')}
-$('roomForm').onsubmit=guard(async()=>{const key=roomId||'raum-'+crypto.randomUUID();plan.rooms[key]={name:$('roomName').value.trim(),floor:$('floor').value.trim(),area:$('area').value.trim()};resetRoom();changed();render();deviceFields()});$('cancelRoom').onclick=resetRoom;
-$('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+crypto.randomUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();await api('preview',{plan:draft});plan=draft;edit();$('editor').open=false;changed();render()});
+$('roomForm').onsubmit=guard(async()=>{const key=roomId||'raum-'+newUUID();plan.rooms[key]={name:$('roomName').value.trim(),floor:$('floor').value.trim(),area:$('area').value.trim()};resetRoom();changed();render();deviceFields()});$('cancelRoom').onclick=resetRoom;
+$('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+newUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();await api('preview',{plan:draft});plan=draft;edit();$('editor').open=false;changed();render()});
 $('cancelDevice').onclick=()=>{edit();$('editor').open=false};$('deviceForm').oninput=preview;$('model').onchange=$('profile').onchange=()=>{deviceFields();preview()};$('room').onchange=()=>{for(const r of $('channels').querySelectorAll('select'))r.value=$('room').value;preview()};
 for(const k of ['site','ssid','broker','tls'])$(k).oninput=changed;
 $('publish').onclick=guard(async()=>{siteFields();await api('publish',{plan,revision});localStorage.removeItem(draftKey());await load();notify('Hausplan freigegeben.')});
