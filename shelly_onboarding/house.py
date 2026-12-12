@@ -50,7 +50,8 @@ def effective(plan, device):
     result = dict(name=device["name"], mqtt_floor=room["floor"], mqtt_room=room["name"],
                   area=room.get("area", ""), category=device["category"], topic_mode="auto",
                   initial_state=device.get("initial_state", "off"))
-    result["topic"] = mqtt_topic(device) if device.get("topic") else mqtt_topic(result)
+    result["topic"] = mqtt_topic(device) if device.get("topic") else mqtt_topic(
+        result, full_floor=device.get("full_floor", False))
     result["topic_mode"] = "manual"
     for key in ("profile", "smoke_expiry"):
         if key in device:
@@ -86,7 +87,8 @@ def validate(plan):
     for key, device in devices.items():
         identifier(key)
         keys(device, ("name", "family", "room", "category", "profile", "initial_state",
-                      "smoke_expiry", "channels", "topic", "led"))
+                      "smoke_expiry", "channels", "topic", "led", "full_floor"))
+        require(type(device.get("full_floor", False)) is bool, "Ungültiges Etagenformat.")
         label(device["name"])
         family = device["family"]
         require(family in MODELS and device["room"] in rooms and device["category"] in TOPIC_CATEGORIES,

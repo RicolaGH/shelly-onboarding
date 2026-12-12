@@ -188,3 +188,17 @@ class House(unittest.IsolatedAsyncioTestCase):
                 await call("publish", plan=plan, revision=saved["revision"])
                 self.assertEqual((await call("load"))["plan"], plan)
 
+
+    def test_planner_floor_format_and_cover_target(self):
+        plan = deepcopy(SITE)
+        plan["rooms"]["k"].update(floor="Erdgeschoss", name="Gästebad")
+        device = plan["devices"]["fenster"] = dict(
+            name="Rollo_Gästebad", family="shelly2pmg4", category="Rollo",
+            profile="cover", room="k", channels=[dict(name="Rollo_Gästebad", room="w")])
+        self.assertEqual(house.effective(plan, device)["topic"], "shellies/EG/Gaestebad/Rollo/RolloGaestebad")
+        device["full_floor"] = True
+        snap = house.snapshot(house.validate(plan), "fenster")
+        self.assertEqual(snap["fields"]["topic"], "shellies/Erdgeschoss/Gaestebad/Rollo/RolloGaestebad")
+        self.assertEqual(snap["areas"], {"cover:0": "wz"})
+        device["topic"] = "shellies/EG/Bestand"
+        self.assertEqual(house.effective(plan, device)["topic"], device["topic"])

@@ -258,9 +258,9 @@ def mqtt_floor(value):
     return FLOOR_ALIASES.get(segment.lower(), segment)
 
 
-def mqtt_topic(data):
+def mqtt_topic(data, *, full_floor=False):
     if data.get("topic_mode") == "auto":
-        floor = mqtt_floor(data.get("mqtt_floor"))
+        floor = (mqtt_segment if full_floor else mqtt_floor)(data.get("mqtt_floor"))
         room = mqtt_segment(data.get("mqtt_room"))
         category = TOPIC_CATEGORIES.get(data.get("category"))
         name = mqtt_segment(data.get("name"))
