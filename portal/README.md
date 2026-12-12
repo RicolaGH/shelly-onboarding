@@ -1,6 +1,6 @@
-# SmartHomeMaster · Service-Zentrale 0.4.2
+# SmartHomeMaster · Service-Zentrale 0.5.0
 
-Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.3.3 aus demselben Quellpaket. Für diese Version ist kein neues HA-Update notwendig.
+Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.5.0 aus demselben Quellpaket. Zur Nutzung der neuen Oberfläche in Home Assistant die App ebenfalls auf 0.5.0 aktualisieren. Der bestehende Plan bleibt mit der HA-App 0.3.3 lesbar.
 
 **Rechnerwechsel:** Vor dem ersten Start die Anleitung zur Wiederherstellung unten beachten.
 
@@ -11,6 +11,13 @@ Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte 
 3. `portal/Start.cmd` doppelt anklicken. Beim ersten Start werden die Pakete in einer eigenen Python-Umgebung unter `%LOCALAPPDATA%\SmartHomeMaster\venv040` installiert.
 4. Ein eigenes starkes Masterpasswort mit mindestens 16 Zeichen wählen, zweimal eingeben und im Passwortmanager sichern. Die Eingabe bleibt unsichtbar. Es gibt keine Rücksetzfunktion für das verschlüsselte Verzeichnis.
 5. [Lokale Zentrale öffnen](http://127.0.0.1:8410/) und mit demselben Passwort anmelden. Das Startfenster geöffnet lassen. Zum Beenden abmelden und im Startfenster Strg+C drücken.
+
+## Umstieg von 0.4.2 und eigene Vorlagen
+
+1. Offene Entwürfe prüfen und gewünschte Änderungen freigeben. Im Kundenverzeichnis **Jetzt abgleichen** und eine verschlüsselte Sicherung speichern.
+2. Das bisherige Startfenster mit Strg+C beenden, damit Port 8410 frei wird. Das vollständige Archiv in einen frischen Ordner entpacken und dort `portal/Start.cmd` starten. Datenverzeichnis und Passwort beibehalten. Bei einem normalen Update ist keine Wiederherstellung nötig.
+3. Den vorhandenen Standort öffnen und die [Planungsansichten und Serienanlage](../HAUSPLAN.md) nutzen. **Als Vorlage speichern** im Geräteeditor speichert Modell, Geräteart, Betriebsart und passende technische Optionen direkt im verschlüsselten Kundenverzeichnis. Der Vorlagenname ist kundenübergreifend sichtbar und sollte keine Kundendaten enthalten. Räume, Kanalnamen, Gerätenamen, Netzwerkdaten und MQTT-Prefixe werden aus dem Gerät nicht in die Vorlage kopiert.
+4. Über **Vorlage nutzen** ein Gerät vorbereiten oder mit **Serie planen** mehrere Räume wählen. Die Zentrale gleicht Vorlagen über die bestehende Verzeichnissynchronisation ab, sofern eingerichtet. Eine Vorlagenänderung oder -löschung ändert keine bereits geplanten Geräte. Hauspläne bleiben getrennt. Nur **Hausplan freigeben** veröffentlicht einen Plan.
 
 ## Update von 0.4.1
 

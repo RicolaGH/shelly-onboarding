@@ -1,4 +1,4 @@
-# Hausplan einrichten · 0.3.3
+# Hausplan einrichten · 0.5.0
 
 Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
 
@@ -27,12 +27,21 @@ export HOUSE_PASSWORD
 
 Der Server lauscht auf `127.0.0.1:8100`. Benutzername `planer`, eigenes Passwort mit mindestens 16 Zeichen. Für Zugriff über das Internet einen HTTPS-Reverse-Proxy auf diesem Host vorschalten. Zugangsdaten serverseitig hinterlegen. Browser und HA kommunizieren unabhängig mit ihrem jeweiligen Server. Alternativ lässt sich das App-Dockerimage mit dem Einstiegspunkt `python /app/planner.py` und den gleichen Umgebungsvariablen nutzen. Im Container `HOUSE_BIND=0.0.0.0` setzen und den Port auf dem Host nur an Loopback bzw. das interne Proxy-Netz binden. Ein Webplaner pro Standort. Für mehrere Kunden und Standorte mit einem Betreiberzugang gibt es die [Service-Zentrale](portal/README.md).
 
+## Planung mit Version 0.5.0
+
+- **Räume** gruppiert Geräte nach Etage und Montageort. Unter jedem Gerät stehen die Kanäle mit ihrem Zielraum. **+ Gerät** in einer Raumzeile übernimmt den Montageort.
+- **Geräte** zeigt alle Planpositionen alphabetisch. **Duplizieren** kopiert Modell, Einstellungen und Kanäle in ein bearbeitbares Formular. Name und MQTT-Prefix werden neu vorgeschlagen. Kontrolliere abweichende Zielräume und benutzerdefinierte Kanalnamen.
+- **Serie** am Gerät oder **Serie planen** neben einer Vorlage öffnet die Mengenauswahl je Montageort. Für einen Durchgang sind bis zu 100 Geräte möglich. Beim Kopieren folgen lokale Kanäle dem neuen Montageort. Explizit abweichende Zielräume bleiben bestehen. **Vorschau prüfen** validiert die gesamte Serie gegen den Entwurf. Die Übernahme fügt alle geprüften Geräte gemeinsam zum Entwurf hinzu. Die Freigabe prüft zusätzlich die Bindungen im GitHub-Bestand.
+- **Stückliste** zählt pro Hersteller und Modell die geplanten und fertig eingerichteten Geräte. Ein 2PM zählt einmal. Die offene Menge sagt nichts darüber aus, was bereits bestellt oder auf Lager ist. Der Raumfortschritt zählt ebenfalls fertig gemeldete Geräte. Der Status „Geprüft“ setzt zusätzlich einen passenden Planstand, eine gemeldete Prüfung und die Bestätigung vor Ort voraus.
+- Ungebundene Geräte und leere Räume lassen sich nach Bestätigung aus dem Entwurf entfernen. Verweise auf den Montageort oder einen Kanal-Zielraum blockieren die Raumlöschung. Vor der Freigabe verwirft **Stand neu laden** den gesamten Entwurf.
+- Die Zentrale bietet persönliche, kundenübergreifende Vorlagen. In Home Assistant sind nur die eingebauten Vorlagen verfügbar. Der Hersteller wird über den Modellkatalog ermittelt. Das Hausplan-Format bleibt unverändert. Unterstützt sind derzeit ausschließlich die bisher aufgeführten Shelly-Modelle.
+
 ## Planen und ausführen
 
 - Etage und Raum erfassen, bei Bedarf bereits vorhandene HA-Bereichs-ID eintragen. Optionale SSID, Broker und TLS-Vorgabe werden bei der Einrichtung gegen das lokale Profil geprüft.
 - Bei neuen 2PM Gen4 wählt **Rollo** automatisch den Rollladenbetrieb. Die übrigen Gerätearten verwenden zwei Schalter. Bestehende abweichende Kombinationen bleiben separat einstellbar.
 - Der Namensvorschlag kombiniert Geräteart und Montageort, etwa `Rollo_Gästebad`. Weitere gleiche Namen erhalten eine Nummer. Eigene Eingaben bleiben erhalten. Zum erneuten Vorschlagen das Feld leeren und verlassen.
-- Neue Planpositionen übernehmen den Etagennamen ohne automatische Abkürzung ins MQTT-Topic. Bestehende Positionen und feste Prefixe behalten ihr Format. Bei getrenntem Webplaner beide Installationen vor der Freigabe auf 0.3.3 aktualisieren.
+- Neue Planpositionen übernehmen den Etagennamen ohne automatische Abkürzung ins MQTT-Topic. Bestehende Positionen und feste Prefixe behalten ihr Format. Für dieselbe Oberfläche in beiden Zugängen beide Installationen aktualisieren.
 - Modell, Montageort und Geräteart auswählen. Kanäle können eigene Namen und Zielräume bekommen. Je nach Modell stehen Schalter-/Rolloprofil, Einschaltverhalten, Plug-LED oder Meldefrist zur Auswahl. Die Vorschau zeigt den MQTT-Prefix. Mit **In Entwurf übernehmen** und abschließend **Hausplan freigeben** speichern. Ein lokaler Entwurf wird im verwendeten Browser wiederhergestellt, sofern seine Basisrevision noch passt.
 - Im Werks-WLAN **Aus Hausplan einrichten** wählen oder im Hausplan-Abschnitt Ziel-IP und MAC angeben. Nur kompatible, freie Positionen werden angeboten. Die HA-App prüft die tatsächliche Identität und pinnt den Planstand am Auftrag. Der bestehende Einrichtungsablauf übernimmt Firmware, Konfiguration und MQTT-Discovery.
 - **Gerätebestand** zeigt den letzten übermittelten Stand. Automatisch eingerichtete Zusatzgeräte werden mit ihren bekannten Planfeldern unter ihrer MAC nachgetragen. **Als Planposition vorbereiten** übernimmt sie in den Entwurf. Nach Freigabe und Abgleich lässt sich unter **Geplante Geräte prüfen** eine vorhandene Einrichtung mit dieser Position verbinden. Das Schreiben späterer Änderungen wird dort eigens ausgelöst.

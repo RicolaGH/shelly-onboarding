@@ -1,5 +1,6 @@
 """Standalone web planner, also served inside HA Ingress."""
 import hmac
+from catalog import CATALOG
 import os
 from pathlib import Path
 import aiohttp
@@ -18,7 +19,7 @@ async def planner_action(repo, action, data):
         if revision:
             validate(plan)
         stock, _ = await repo.read(STOCK, {})
-        return dict(plan=plan, revision=revision, stock=stock, models=MODELS, scope=repo.base + ":" + repo.branch,
+        return dict(plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
                     hashes={k: digest(snapshot(plan, k)) for k in plan["devices"]})
     plan = validate(data["plan"])
     previews = {key: effective(plan, device)["topic"] for key, device in plan["devices"].items()}

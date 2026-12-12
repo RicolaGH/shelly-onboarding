@@ -1,4 +1,4 @@
-"""SmartHomeMaster 0.4.2. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.5.0. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
 import html
@@ -17,7 +17,7 @@ from aiohttp import web
 ROOT = Path(__file__).resolve().parent
 HA = ROOT.parent / "shelly_onboarding"
 sys.path.insert(0, str(HA))
-from house import Repository, require
+from house import Repository, require, validate, label
 from planner import planner_action
 from registry_store import Directory, clean
 from registry_sync import GitHubRegistry, Sync, credentials, restore, separate
@@ -49,6 +49,27 @@ def authorize(principal, permission, site_id=None):
         return
     if not site_id or permission not in ("load", "preview", "publish", "summary"):
         raise web.HTTPForbidden()
+
+
+def change_template(directory, body):
+    # Only reusable model settings may cross customer boundaries.
+    name = label(body["name"])
+    def change(data):
+        templates = data.setdefault("templates", {})
+        if body.get("remove") is True:
+            require(name in templates, "Vorlage nicht gefunden.")
+            del templates[name]
+            return
+        require(name not in templates, "Vorlagenname bereits vergeben.")
+        source = body["settings"]
+        require(isinstance(source, dict), "Vorlagendaten prüfen.")
+        settings = {field: source[field] for field in
+                    ("family", "category", "profile", "initial_state", "led", "smoke_expiry")
+                    if field in source}
+        validate(dict(schema=1, site="Test", rooms={"r":dict(floor="EG", name="Raum")},
+                      devices={"d":dict(settings, name="Test", room="r")}))
+        templates[name] = settings
+    directory.update(change)
 
 
 def summary(state):
@@ -221,6 +242,20 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         summaries[key] = (time.monotonic(), summary(state))
         return web.json_response({"id":key, **summary(state)})
 
+    def template_info():
+        state = sync.status()
+        return dict(templates=directory.read().get("templates", {}),
+                    templateVersion=state["version"], templatePending=bool(state["dirty"] or state["error"]))
+
+    async def template(request):
+        authorize(request[PRINCIPAL], "manage")
+        async with sync_lock:
+            require(request[BODY].get("version") == sync.status()["version"],
+                    "Zentrale geändert. Hausplan nach Sicherung des Entwurfs neu öffnen.")
+            change_template(directory, request[BODY])
+            await reconcile()
+            return web.json_response(template_info())
+
     async def site(request):
         key = request.match_info["site"]
         action = request.match_info.get("action", "load")
@@ -235,7 +270,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
             page = (HA / "planner.html").read_text(encoding="utf-8")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.3.3", "Zentrale 0.4.2 · Hausplan 0.3.3")
+            page = page.replace("Version 0.5.0", "Zentrale 0.5.0 · Hausplan 0.5.0")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -252,6 +287,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             result = summary(result)
         if action == "load":
             result["scope"] = key
+            result.update(template_info())
         return web.json_response(result)
 
     app.router.add_get("/login", home)
@@ -259,6 +295,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
     app.router.add_post("/api/logout", logout)
     app.router.add_get("/", home)
     app.router.add_post("/api/list", listing)
+    app.router.add_post("/api/template", template)
     app.router.add_post("/api/connect", sync_action)
     app.router.add_post("/api/sync", sync_action)
     app.router.add_post("/api/backup", backup)
@@ -297,7 +334,7 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.4.2 ·", file)
+    print("SmartHomeMaster 0.5.0 ·", file)
     if sys.argv[1:] == ["--restore"]:
         asyncio.run(recover(file))
         return

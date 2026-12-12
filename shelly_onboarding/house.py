@@ -7,9 +7,8 @@ from urllib.parse import quote
 
 from logic import DEVICE_CHANNELS, TOPIC_CATEGORIES, mqtt_topic
 
-MODELS = {"plug": "Shelly Plug (RPC)", "shelly2pmg4": "Shelly 2PM Gen4",
-          "shellyprodm1pm": "Shelly Pro Dimmer 1PM", "shellyprodm2pm": "Shelly Pro Dimmer 2PM",
-          "shellyplussmoke": "Shelly Plus Smoke"}
+from catalog import MODELS
+
 EMPTY = {"schema": 1, "site": "", "rooms": {}, "devices": {}}
 PLAN = "house/plan.json"
 STOCK = "house/inventory.json"

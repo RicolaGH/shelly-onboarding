@@ -202,3 +202,30 @@ class House(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(snap["areas"], {"cover:0": "wz"})
         device["topic"] = "shellies/EG/Bestand"
         self.assertEqual(house.effective(plan, device)["topic"], device["topic"])
+
+    async def test_planner_catalog_and_binding_guard(self):
+        state = await planner_action(self.repo, "load", {})
+        self.assertEqual(set(state["catalog"]),set(state["models"]))
+        self.assertEqual(state["catalog"]["shelly2pmg4"]["manufacturer"],"Shelly")
+        self.assertIn("cover",state["catalog"]["shelly2pmg4"]["features"])
+        self.assertNotIn("catalog",state["plan"])
+        self.repo.files[house.STOCK] = ({MAC:dict(position="fenster",family="plug",
+            topic=house.snapshot(SITE, "fenster")["fields"]["topic"])},"s")
+        draft = deepcopy(SITE)
+        del draft["devices"]["fenster"]
+        with self.assertRaisesRegex(ValueError, "Gebundene Position"):
+            await planner_action(self.repo,"publish",dict(plan=draft,revision="r1"))
+        self.assertEqual(self.repo.writes,0)
+
+    async def test_series_rejects_all_on_conflict(self):
+        batch = deepcopy(SITE)
+        for key in ("first","second"):
+            batch["devices"][key] = dict(family="shelly2pmg4",name="Rollo Küche",
+                profile="cover",category="Rollo",room="k",full_floor=True)
+        with self.assertRaisesRegex(ValueError,"MQTT-Prefix"):
+            await planner_action(self.repo,"publish",dict(plan=batch, revision="r1"))
+        self.assertEqual(self.repo.writes,0)
+        batch["devices"]["second"]["name"]="Rollo Küche 2"
+        result = await planner_action(self.repo,"preview",dict(plan=batch))
+        self.assertEqual(len(set(result["previews"].values())),3)
+        self.assertEqual(self.repo.writes,0)

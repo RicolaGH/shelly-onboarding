@@ -119,3 +119,23 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
             repo.request=AsyncMock(return_value=meta)
             with self.assertRaises(ValueError):
                 await repo.check()
+
+    async def test_templates_cross_sites_without_customer_fields(self):
+        await self.login()
+        a,_ = await self.add("A","test/a")
+        b,_ = await self.add("B","test/b")
+        loaded = await self.post(a+"api/house-load")
+        source = dict(family="shelly2pmg4", category="Rollo", profile="cover",
+                      name="Customer A", room="room-a", topic="private/a", token="secret",
+                      channels=[dict(room="room-b", name="private")])
+        payload = dict(name="Standard", settings=source, version=loaded["templateVersion"])
+        await self.post("/api/template",payload)
+        other = await self.post(b+"api/house-load")
+        self.assertEqual(other["templates"],{"Standard":dict(family="shelly2pmg4",category="Rollo",profile="cover")})
+        self.assertFalse(Fake.store)
+        await self.post("/api/template",dict(payload,remove=True),400)
+        await self.post("/api/template",dict(name="Invalid",version=other["templateVersion"],
+                         settings={"family":"unknown","category":"Rollo"}),400)
+        result = await self.post("/api/template",dict(name="Standard",remove=True,version=other["templateVersion"]))
+        self.assertEqual(result["templates"],{})
+        self.assertFalse(Fake.store)

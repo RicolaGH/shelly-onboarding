@@ -1,12 +1,49 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hausplan · Shelly</title>
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hausplan · SmartHomeMaster</title>
 <style>
 :root{font:16px/1.45 system-ui;color:#183735;background:#f1f5f2;accent-color:#06665d}
 *{box-sizing:border-box}main{max-width:970px;margin:auto;padding:1rem}header,section{margin:1rem 0}section{border:1px solid #cedbd4;border-radius:12px;padding:1rem;background:#fff}h1,h2,h3{line-height:1.15;margin:.3rem 0 .75rem}h2{font-size:1.18rem}label{display:grid;gap:.22rem;font-size:.88rem}input,select,button{padding:.53rem;border:1px solid #aebfb7;border-radius:6px;color:inherit;background:white;font:inherit;min-width:0}button{cursor:pointer;margin:.35rem .25rem .25rem 0}button.primary{background:#08675e;color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.6rem}article{padding:.6rem 0;border-top:1px solid #dfe8e2}output{display:block;overflow-wrap:anywhere}#notice{position:sticky;top:0;background:#f1f5f2;color:#854410;z-index:1}code{overflow-wrap:anywhere}small{color:#4a665a}[hidden]{display:none!important}
-</style><main><header><h1>Hausplan</h1><small>Version 0.3.3</small><p id="revision"></p></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
+body{margin:0}main{max-width:1160px;padding:1.3rem}header{background:#123b3b;color:white;padding:1.5rem;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header small,header p{color:#cde4de;margin:0}h1{font-size:1.85rem}h2{font-size:1.25rem}
+a{color:#076558}button{font-weight:550;font-size:.88rem;margin:0;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+button:hover:not(:disabled){border-color:#09726a;background:#edf8f5;color:#134b43}
+section{padding:1.2rem}input,select{width:100%;max-width:100%}input[type=number]{min-width:5rem}
+summary{cursor:pointer;font-weight:600}details{margin:.65rem 0}details>summary{padding:.35rem 0}
+.line,.tools,footer{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}.line{justify-content:space-between}
+#notice{padding:.5rem 0;font-weight:600}#notice:empty{display:none}
+#metrics{display:flex;gap:8px;flex-wrap:wrap}#metrics span{background:#254f4f;padding:.5rem .85rem;border-radius:9px}
+#metrics strong{font-size:1.35rem;margin-right:6px;color:#a8efd1}
+#buttons{background:#edf3f1;padding:4px;border-radius:9px;display:flex;gap:4px;flex-wrap:wrap}
+#buttons button{background:transparent;border:1px solid transparent;color:#4a6563}
+#buttons button[aria-pressed=true]{background:white;color:#075c51;border-color:#ccdad5;box-shadow:0 1px 3px #26423b15}
+.floor{border-top:1px solid #d5e0dc;padding:.45rem 0}.floor>summary{font-size:1.14rem}
+.space{border-left:3px solid #b1d6ca;margin:.65rem 0 .65rem .6rem;padding:.75rem;background:#f7f9f8;border-radius:0 8px 8px 0}
+article{overflow-wrap:anywhere;padding:.8rem 0}article small,.sub{display:block;color:#4d6663;font-size:.86rem}
+.pill{display:inline-block;padding:.16rem .6rem;background:#e4eeea;color:#20564b;font-size:.8rem;font-weight:600;border-radius:18px}
+.alert{color:#854410;background:#fff0d6}.danger{color:#95391d}
+#editor{padding-top:.6rem}#deviceForm,#roomForm{display:grid;gap:.75rem;margin:.5rem 0}
+#preview{background:#eef6f3;padding:.75rem;border-radius:6px;font-family:monospace}
+#templateTools{margin:.85rem 0}#templateTools select{width:auto;max-width:100%}
+footer{padding:.6rem 0 1.6rem}dialog{border:1px solid #c7d7d1;border-radius:14px;color:inherit;width:min(670px,94vw);padding:1.35rem;max-height:90vh}
+dialog::backdrop{background:#123b3b85}#batchRooms label{display:flex;align-items:center;justify-content:space-between;gap:.6rem;border-bottom:1px solid #dfe8e4;padding:.45rem 0}
+#batchRooms input{width:6rem}#batchResult{max-height:27vh;overflow:auto;white-space:pre-line;font-size:.88rem;margin:.75rem 0}
+table{width:100%;border-collapse:collapse}td,th{padding:.65rem .3rem;text-align:left;border-bottom:1px solid #dce5e1}
+td:last-child,th:last-child{text-align:right}progress{accent-color:#08675e;width:7rem;max-width:100%}
+@media(max-width:670px){main{padding:.55rem}section,header{padding:.8rem}#metrics span{padding:.25rem .4rem;font-size:.78rem}.space{margin-left:0}.tools{gap:.35rem}button{padding:.46rem}td,th{font-size:.85rem}h1{font-size:1.5rem}}
+</style><main><header><div><h1>Hausplan</h1><small>Version 0.5.0</small><p id="revision"></p></div><div id="metrics"></div></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
 <section><h2>Standort</h2><label>Name des Standorts<input id="site" maxlength="64"></label><details><summary>Vorgaben für das lokale Verbindungsprofil</summary><div class="grid"><label>WLAN-SSID<input id="ssid"></label><label>MQTT-Broker mit Port<input id="broker"></label><label>TLS<select id="tls"><option value="">Lokal festgelegt</option><option>user_ca.pem</option><option>ca.pem</option><option>off</option></select></label></div></details></section>
-<section><h2>Etagen und Räume</h2><div id="roomlist"></div><form id="roomForm"><div class="grid"><label>Etage<input id="floor" required placeholder="EG" list="floors"></label><datalist id="floors"></datalist><label>Raumname<input id="roomName" required placeholder="Küche"></label><label>HA-Bereichs-ID (optional)<input id="area" placeholder="kueche"></label></div><button id="saveRoom">Raum hinzufügen</button><button type="button" id="cancelRoom" hidden>Abbrechen</button></form></section>
-<section><h2>Geplante Geräte</h2><div id="positions"></div><details id="editor"><summary>Gerät planen oder bearbeiten</summary><form id="deviceForm"><div class="grid"><label>Gerätename<input id="deviceName" maxlength="64" required></label><label>Montageort<select id="room" required></select></label><label>Modell<select id="model"></select></label><label>Geräteart<select id="category"><option>Licht</option><option>Rollo</option><option>Sicherheit</option><option>Sonstige</option></select></label><label id="profileLabel">2PM-Betriebsart<select id="profile"><option value="switch">Zwei Schalter</option><option value="cover">Rollo</option></select></label><small id="modeHint" hidden></small><label id="initialLabel">Nach Stromausfall<select id="initial"><option value="off">Aus</option><option value="on">Ein</option><option value="restore_last">Letzter Zustand</option></select></label><label id="ledLabel">LED-Anzeige<select id="led"><option value="">Gerätewert behalten</option><option value="off">Aus</option><option value="power">Leistung</option><option value="switch">Schalterzustand</option></select></label><label id="expiryLabel">Meldefrist in Stunden<input id="expiry" type="number" min="24" max="168" value="72"></label></div><div id="channels"></div><label>Fester MQTT-Prefix (optional)<input id="topic" placeholder="Automatisch aus Montageort, Geräteart und Name"></label><output id="preview"></output><button>In Entwurf übernehmen</button><button type="button" id="cancelDevice">Abbrechen</button></form></details></section>
-<section><h2>Gerätebestand</h2><div id="stock"></div></section></div><footer><button class="primary" id="publish" disabled>Hausplan freigeben</button><button id="reload">Stand neu laden</button></footer></main>
+<section>
+<div class="line"><nav id="buttons" aria-label="Ansicht"><button id="treeTab">Räume</button><button id="listTab">Geräte</button><button id="bomTab">Stückliste</button></nav>
+<div class="tools"><button id="newRoom">+ Raum</button><button id="newDevice" class="primary">+ Gerät</button></div></div>
+<div class="tools" id="templateTools"><select aria-label="Vorlage" id="templateList"></select><button id="applyTemplate">Vorlage nutzen</button><button id="batchTemplate">Serie planen</button><button id="removeTemplate" class="danger" hidden>Vorlage löschen</button></div>
+<div id="roomlist"></div><div id="positions" hidden></div><div id="bom" hidden></div>
+<details id="roomEditor"><summary>Raum hinzufügen oder bearbeiten</summary>
+<form id="roomForm"><div class="grid"><label>Etage<input id="floor" required placeholder="EG" list="floors"></label><datalist id="floors"></datalist><label>Raumname<input id="roomName" required placeholder="Küche"></label><label>HA-Bereichs-ID (optional)<input id="area" placeholder="kueche"></label></div><button id="saveRoom">Raum hinzufügen</button><button type="button" id="cancelRoom" hidden>Abbrechen</button></form></details>
+<details id="editor"><summary>Gerät planen oder bearbeiten</summary><form id="deviceForm"><div class="grid"><label>Gerätename<input id="deviceName" maxlength="64" required></label><label>Montageort<select id="room" required></select></label><label>Modell<select id="model"></select></label><label>Geräteart<select id="category"><option>Licht</option><option>Rollo</option><option>Sicherheit</option><option>Sonstige</option></select></label><label id="profileLabel">2PM-Betriebsart<select id="profile"><option value="switch">Zwei Schalter</option><option value="cover">Rollo</option></select></label><small id="modeHint" hidden></small><label id="initialLabel">Nach Stromausfall<select id="initial"><option value="off">Aus</option><option value="on">Ein</option><option value="restore_last">Letzter Zustand</option></select></label><label id="ledLabel">LED-Anzeige<select id="led"><option value="">Gerätewert behalten</option><option value="off">Aus</option><option value="power">Leistung</option><option value="switch">Schalterzustand</option></select></label><label id="expiryLabel">Meldefrist in Stunden<input id="expiry" type="number" min="24" max="168" value="72"></label></div><div id="channels"></div><label>Fester MQTT-Prefix (optional)<input id="topic" placeholder="Automatisch aus Montageort, Geräteart und Name"></label><output id="preview"></output><div class="tools"><button class="primary">In Entwurf übernehmen</button><button type="button" id="saveTemplate" hidden>Als Vorlage speichern</button><button type="button" id="cancelDevice">Abbrechen</button></div></form></details></section>
+<section><h2>Gerätebestand</h2><div id="stock"></div></section></div><footer><button class="primary" id="publish" disabled>Hausplan freigeben</button><button id="reload">Stand neu laden</button></footer></main><dialog id="batch"><h2>Serie planen</h2><strong id="batchTitle"></strong>
+<p class="sub">Anzahl pro Montageort wählen. Neue Geräte erhalten eigene Namen und automatische MQTT-Prefixe. Abweichende Zielräume bleiben erhalten.</p>
+<div id="batchRooms"></div><output id="batchResult" role="status"></output>
+<div class="tools"><button id="checkBatch">Vorschau prüfen</button><button class="primary" id="takeBatch" disabled>In Entwurf übernehmen</button><button id="closeBatch">Abbrechen</button></div></dialog>
+
 <script>
 const $=id=>document.getElementById(id);
 let plan, revision, stock, models, hashes, roomId='', position='', dirty=false, previewRun=0;
@@ -29,23 +66,16 @@ function draftKey(){return 'shelly-house-draft:'+location.pathname+':'+scope}
 let scope='';
 function changed(){dirty=true;siteFields();localStorage.setItem(draftKey(),JSON.stringify({revision,plan}));notify('Entwurf geändert · Freigabe ausstehend')}
 function siteFields(){plan.site=$('site').value.trim();plan.network=Object.fromEntries(['ssid','broker','tls'].filter(k=>$(k).value).map(k=>[k,$(k).value]))}
-function resetRoom(){roomId='';$('roomForm').reset();$('saveRoom').textContent='Raum hinzufügen';$('cancelRoom').hidden=true}
+function resetRoom(){$('roomEditor').open=false;roomId='';$('roomForm').reset();$('saveRoom').textContent='Raum hinzufügen';$('cancelRoom').hidden=true}
 let autoName=true,legacyProfile=false;
 function suggestName(){
  if(!autoName)return;
  const room=plan.rooms[$('room').value];
  if(!room){$('deviceName').value='';return}
- const base=($('category').value+'_'+room.name.trim().replace(/\s+/g,'_')).slice(0,64);
- const used=new Set(Object.entries(plan.devices).filter(([id,d])=>id!==position&&d.room===$('room').value).map(([,d])=>d.name.toLowerCase()));
- let name=base;
- for(let i=2;used.has(name.toLowerCase());i++){
-  const suffix='_'+i;
-  name=base.slice(0,64-suffix.length)+suffix;
- }
- $('deviceName').value=name;
+ $('deviceName').value=freshName({category:$('category').value},$('room').value,plan.devices,position);
 }
 function syncMode(){
- const relay=$('model').value==='shelly2pmg4';
+ const relay=catalog[$('model').value].features.includes('cover');
  if(relay&&!legacyProfile)$('profile').value=$('category').value==='Rollo'?'cover':'switch';
  $('profileLabel').hidden=!relay||!legacyProfile;
  $('modeHint').hidden=!relay||legacyProfile;
@@ -57,16 +87,19 @@ function channelValues(){
 function deviceFields(seed=[]){
  syncMode();
  suggestName();
- const f=$('model').value,relay=f==='shelly2pmg4',smoke=f==='shellyplussmoke',sw=f==='plug'||(relay&&$('profile').value==='switch');
- $('initialLabel').hidden=!sw;$('ledLabel').hidden=f!=='plug';$('expiryLabel').hidden=!smoke;
- const count=smoke?0:(f==='shellyprodm2pm'||(relay&&sw)?2:1);
+ const model=catalog[$('model').value],features=model.features;
+ const cover=features.includes('cover')&&$('profile').value==='cover';
+ $('initialLabel').hidden=cover||!features.includes('initial');
+ $('ledLabel').hidden=!features.includes('led');
+ $('expiryLabel').hidden=!features.includes('expiry');
+ const count=cover?1:model.outputs;
  $('channels').replaceChildren();for(let i=0;i<count;i++){const wrap=node('div','');wrap.className='grid';const name=node('input',''),room=node('select','');name.value=seed[i]?.name||'';rooms(room,seed[i]?.room||$('room').value);
  const markTarget=()=>{room.dataset.custom=room.value!==$('room').value?'1':''};
  markTarget();room.onchange=markTarget;const a=node('label','Kanal '+(i+1)+' · Funktion (optional)'),b=node('label','Zielraum');a.append(name);b.append(room);wrap.append(a,b);$('channels').append(wrap)}
 }
 function candidate(){const family=$('model').value;const d={family,name:$('deviceName').value.trim(),room:$('room').value,category:$('category').value,channels:[]};
- if(!$('initialLabel').hidden)d.initial_state=$('initial').value;if(family==='shelly2pmg4')d.profile=$('profile').value;
- if(family==='plug'&&$('led').value)d.led=$('led').value;if(family==='shellyplussmoke')d.smoke_expiry=Number($('expiry').value);
+ if(!$('initialLabel').hidden)d.initial_state=$('initial').value;if(catalog[family].features.includes('cover'))d.profile=$('profile').value;
+ if(!$('ledLabel').hidden&&$('led').value)d.led=$('led').value;if(!$('expiryLabel').hidden)d.smoke_expiry=Number($('expiry').value);
  const previous=plan.devices[position];
  if(!previous||previous.full_floor)d.full_floor=true;
  const rows=channelValues();
@@ -76,13 +109,14 @@ function candidate(){const family=$('model').value;const d={family,name:$('devic
 function edit(id='',d={}){position=id;
  autoName=!d.name;
  // Preserve existing nonstandard combinations, including imported devices.
- legacyProfile=d.family==='shelly2pmg4'&&!!d.profile&&d.profile!==(d.category==='Rollo'?'cover':'switch');
+ legacyProfile=catalog[d.family]?.features.includes('cover')&&!!d.profile&&d.profile!==(d.category==='Rollo'?'cover':'switch');
  $('deviceForm').reset();rooms($('room'),d.room);$('deviceName').value=d.name||'';$('model').value=d.family||'plug';$('category').value=d.category||'Sonstige';$('initial').value=d.initial_state||'off';$('profile').value=d.profile||'switch';$('led').value=d.led||'';$('expiry').value=d.smoke_expiry||72;$('topic').value=d.topic||Object.values(stock||{}).find(i=>i.position===id&&id)?.topic||'';deviceFields(d.channels);$('editor').open=true;preview()}
 let previewTimer;function preview(){const run=++previewRun;clearTimeout(previewTimer);$('preview').textContent='';previewTimer=setTimeout(async()=>{try{siteFields();const key=position||'vorschau',data=structuredClone(plan);data.devices[key]=candidate();const result=await api('preview',{plan:data});if(run===previewRun)$('preview').textContent=result.previews[key]}catch(e){if(run===previewRun)$('preview').textContent=e.message}},300)}
 function render(){
+ const closed=new Set(Array.from($('roomlist').children).filter(el=>el.open===false).map(el=>el.dataset.floor));
  rooms($('room'),$('room').value);$('roomlist').replaceChildren();$('floors').replaceChildren(...[...new Set(Object.values(plan.rooms).map(r=>r.floor))].map(x=>new Option(x)));
- for(const [k,r] of Object.entries(plan.rooms).sort((a,b)=>roomText(a[0]).localeCompare(roomText(b[0]),'de'))){const row=node('article',roomText(k)+' ');row.append(btn('Bearbeiten',()=>{roomId=k;$('floor').value=r.floor;$('roomName').value=r.name;$('area').value=r.area||'';$('cancelRoom').hidden=false;$('saveRoom').textContent='Raum speichern'}));$('roomlist').append(row)}
- $('positions').replaceChildren();for(const [k,d] of Object.entries(plan.devices)){const r=node('article',roomText(d.room)+' · '+d.name+' · '+models[d.family]+' ');r.append(btn('Bearbeiten',()=>edit(k,d)));$('positions').append(r)}
+ renderPlanning();
+ for(const el of $('roomlist').children)if(closed.has(el.dataset.floor))el.open=false;
  $('stock').replaceChildren();for(const [mac,item] of Object.entries(stock)){const r=node('article','');const status=!item.position?'Ungeplant':item.step!=='Fertig'?item.step:Object.keys(item.differences||{}).length?'Abweichung':item.applied===hashes[item.position]?'Planstand bestätigt':'Planänderung offen';r.append(node('strong',item.name+' · '+status),node('p',[mac,item.firmware,item.physical?'Funktion vor Ort bestätigt':'Funktionsprüfung offen',item.checked?'geprüft '+new Date(item.checked*1000).toLocaleString('de-DE'):''].filter(Boolean).join(' · ')));
  for(const [k,v] of Object.entries(item.differences||{})){
  const diff=node('p',k+' · Soll '+v.soll+' · Ist '+v.ist),d=plan.devices[item.position];
@@ -92,6 +126,217 @@ function render(){
  if(!Object.keys(stock).length)$('stock').textContent='Noch keine Geräte gemeldet.';
  $('revision').textContent=revision?'Freigegebener Stand '+revision.slice(0,8):'Erster Hausplan';
 }
+let catalog={},templates={},templateVersion='',view='tree',released,series=null,seriesRun=0;
+function presetEntries(){
+ const rows=[];
+ for(const [family,m] of Object.entries(catalog)){
+  if(m.features.includes('cover')){
+   rows.push(['Rollladen · '+m.label,{family,profile:'cover',category:'Rollo'}]);
+   rows.push(['Zwei Schalter · '+m.label,{family,profile:'switch',category:'Licht',initial_state:'off'}]);
+  }else rows.push([m.label,{family,category:m.category}]);
+ }
+ for(const [name,d] of Object.entries(templates))rows.push(['Eigene · '+name,d,name]);
+ return rows;
+}
+function preset(){
+ return presetEntries()[Number($('templateList').value)]||presetEntries()[0]
+}
+function updatePresets(info,selected){
+ templates=info.templates||{};templateVersion=info.templateVersion||'';
+ const entries=presetEntries();
+ $('templateList').replaceChildren(...entries.map(([name],i)=>new Option(name,String(i))));
+ const index=selected?entries.findIndex(x=>x[2]===selected):entries.findIndex(x=>x[1].profile==='cover');
+ $('templateList').value=String(Math.max(0,index));
+ $('saveTemplate').hidden=!templateVersion;
+ $('templateList').onchange=()=>{$('removeTemplate').hidden=!preset()?.[2]};
+ $('templateList').onchange();
+}
+async function storePreset(name,settings,remove=false){
+ const r=await fetch('/api/template',{method:'POST',headers:{'Content-Type':'application/json','X-Onboarding':'1'},
+ body:JSON.stringify({name,settings,remove,version:templateVersion})});
+ const info=await r.json();if(!r.ok)throw Error(info.error);
+ updatePresets(info,remove?null:name);
+ notify((remove?'Vorlage gelöscht.':'Vorlage gespeichert.')+(info.templatePending?' Abgleich der Zentrale offen.':''));
+}
+function settingsOf(d){
+ const result={};
+ for(const key of ['family','category','profile','initial_state','led','smoke_expiry'])if(d[key]!==undefined)result[key]=d[key];
+ return result
+}
+$('saveTemplate').onclick=guard(async()=>{
+ const name=prompt('Übergreifender Vorlagenname ohne Kundendaten. Nur Modell und technische Einstellungen werden gespeichert.');
+ if(name?.trim())await storePreset(name.trim(),settingsOf(candidate()))
+});
+$('removeTemplate').onclick=guard(async()=>{
+ const name=preset()[2];
+ if(name&&confirm('Vorlage „'+name+'“ für alle Standorte entfernen? Bestehende Geräte bleiben erhalten.'))await storePreset(name,{},true)
+});
+function openEditor(id='',d={}){
+ if(!Object.keys(plan.rooms).length){notify('Bitte zuerst einen Raum anlegen.');return openRoom()}
+ edit(id,d);$('editor').scrollIntoView({block:'start'});$('deviceName').focus()
+}
+function openRoom(key=''){
+ resetRoom();roomId=key;
+ if(key){
+  const r=plan.rooms[key];$('floor').value=r.floor;$('roomName').value=r.name;$('area').value=r.area||'';
+  $('saveRoom').textContent='Raum speichern';
+ }
+ $('cancelRoom').hidden=false;$('roomEditor').open=true;$('floor').focus()
+}
+$('newRoom').onclick=()=>openRoom();
+$('newDevice').onclick=()=>openEditor();
+$('applyTemplate').onclick=()=>openEditor('',preset()[1]);
+$('batchTemplate').onclick=()=>startSeries(preset()[1]);
+function freshName(d,room,devices,ignore=''){
+ const base=(d.category+'_'+plan.rooms[room].name.trim().replace(/\s+/g,'_')).slice(0,64);
+ const used=new Set(Object.entries(devices).filter(([id,x])=>id!==ignore&&x.room===room).map(([,x])=>x.name.toLowerCase()));
+ let name=base;
+ for(let i=2;used.has(name.toLowerCase());i++){
+  const suffix='_'+i;name=base.slice(0,64-suffix.length)+suffix
+ }
+ return name
+}
+function copyForRoom(d,room,devices){
+ const name=freshName(d,room,devices);
+ const copy={...settingsOf(d),room,name,full_floor:true};
+ copy.channels=(d.channels||[]).map(c=>({name:c.name===d.name?name:c.name,room:c.room===d.room?room:c.room}));
+ return copy
+}
+function duplicate(d){
+ const copy=copyForRoom(d,d.room,plan.devices);
+ delete copy.name;openEditor('',copy)
+}
+function startSeries(d){
+ if(!Object.keys(plan.rooms).length){notify('Bitte zuerst einen Raum anlegen.');return openRoom()}
+ series=structuredClone(d);
+ $('batchTitle').textContent=models[d.family]+' · '+d.category;
+ $('batchRooms').replaceChildren();
+ for(const [id] of orderedRooms()){
+  const label=node('label',roomText(id)),qty=node('input','');
+  qty.type='number';qty.min='0';qty.max='100';qty.value='0';qty.dataset.room=id;
+  label.append(qty);$('batchRooms').append(label)
+ }
+ resetBatch();$('batch').showModal()
+}
+let staged;
+function resetBatch(){
+ $('takeBatch').textContent='In Entwurf übernehmen';seriesRun++;staged=null;$('takeBatch').disabled=true;$('batchResult').textContent=''
+}
+$('batchRooms').oninput=resetBatch;
+$('closeBatch').onclick=()=>{$('batch').close();resetBatch()};
+$('checkBatch').onclick=async()=>{
+ resetBatch();const run=seriesRun;
+ try{
+  siteFields();const draft=structuredClone(plan),keys=[];
+  for(const qty of $('batchRooms').querySelectorAll('input')){
+   const n=Number(qty.value);
+   if(!Number.isInteger(n)||n<0||keys.length+n>100)throw Error('Bitte insgesamt 1 bis 100 Geräte wählen.');
+   for(let i=0;i<n;i++){
+    const id='geraet-'+newUUID();
+    draft.devices[id]=copyForRoom(series,qty.dataset.room,draft.devices);keys.push(id)
+   }
+  }
+  if(!keys.length)throw Error('Bitte mindestens einen Montageort mit Anzahl auswählen.');
+  $('batchResult').textContent='MQTT-Prefixe werden geprüft …';
+  const data=await api('preview',{plan:draft});if(run!==seriesRun)return;
+  $('batchResult').textContent=keys.map(k=>draft.devices[k].name+' · '+data.previews[k]).join('\n');
+  staged=draft;$('takeBatch').disabled=false;$('takeBatch').textContent=keys.length+' in Entwurf übernehmen'
+ }catch(err){if(run===seriesRun)$('batchResult').textContent=err.message}
+};
+$('takeBatch').onclick=()=>{
+ if(!staged)return;
+ plan=staged;resetBatch();$('batch').close();changed();render();if(!$('editor').open)editClosed()
+};
+function orderedRooms(){
+ return Object.entries(plan.rooms).sort(([a],[b])=>roomText(a).localeCompare(roomText(b),'de',{numeric:true}))
+}
+let bindings=new Map();
+function bound(id){return bindings.get(id)}
+function usedRoom(id){return Object.values(plan.devices).some(d=>d.room===id||d.channels?.some(c=>c.room===id))}
+function editClosed(){edit();$('editor').open=false;clearTimeout(previewTimer)}
+function removeDevice(id){
+ if(bound(id))return notify('Ein gebundenes Gerät kann nicht gelöscht werden.');
+ if(!confirm('„'+plan.devices[id].name+'“ aus dem Entwurf entfernen?'))return;
+ delete plan.devices[id];if(position===id)editClosed();changed();render()
+}
+function removeRoom(id){
+ if(usedRoom(id))return notify('Der Raum ist noch Montageort oder Zielraum.');
+ if(!confirm('„'+roomText(id)+'“ aus dem Entwurf entfernen?'))return;
+ delete plan.rooms[id];if(roomId===id)resetRoom();changed();render();editClosed()
+}
+function stateOf(id,d){
+ const item=bound(id);
+ if(!item)return 'Geplant';
+ if(Object.keys(item.differences||{}).length)return 'Abweichung';
+ if(item.step!=='Fertig')return item.step||'In Arbeit';
+ if(item.applied!==hashes[id])return 'Planänderung offen';
+ if(JSON.stringify(released.network||{})!==JSON.stringify(plan.network||{})||JSON.stringify(released.devices[id])!==JSON.stringify(d)||[d.room,...(d.channels||[]).map(x=>x.room)].some(k=>JSON.stringify(released.rooms[k])!==JSON.stringify(plan.rooms[k])))return 'Entwurf geändert';
+ return item.checked&&item.physical?'Geprüft':'Eingerichtet'
+}
+function group(cls,...items){const el=node('div','');el.className=cls;el.append(...items);return el}
+function deviceRow([id,d]){
+ const article=node('article',''),state=stateOf(id,d),pill=node('span',state);
+ pill.className='pill'+(['Abweichung','Planänderung offen'].includes(state)?' alert':'');
+ const title=group('tools',node('strong',d.name),pill);
+ const actions=group('tools',btn('Bearbeiten',()=>openEditor(id,d)),btn('Duplizieren',()=>duplicate(d)),btn('Serie',()=>startSeries(d)));
+ if(!bound(id)){const del=btn('Löschen',()=>removeDevice(id));del.className='danger';actions.append(del)}
+ article.append(group('line',title,actions),node('small',models[d.family]+' · '+d.category+' · '+roomText(d.room)));
+ const count=d.profile==='cover'?1:catalog[d.family].outputs;
+ for(let i=0;i<count;i++){
+  const channel=d.channels?.[i];
+  article.append(node('small','↳ '+(d.profile==='cover'?'Rollladen':'Kanal '+(i+1))+(channel?.name?' · '+channel.name:'')+' → '+roomText(channel?.room||d.room)))
+ }
+ return article
+}
+function showView(which){
+ view=which;
+ for(const [tab,id] of [['tree','roomlist'],['list','positions'],['bom','bom']]){
+  $(id).hidden=tab!==which;$(tab+'Tab').setAttribute('aria-pressed',String(tab===which))
+ }
+}
+for(const v of ['tree','list','bom'])$(v+'Tab').onclick=()=>showView(v);
+function renderPlanning(){
+ bindings=new Map(Object.values(stock).filter(i=>i.position).map(i=>[i.position,i]));
+ const devices=Object.entries(plan.devices).sort((a,b)=>a[1].name.localeCompare(b[1].name,'de',{numeric:true}));
+ const completed=rows=>rows.filter(([id])=>bound(id)?.step==='Fertig').length;
+ const count=completed(devices);
+ $('metrics').replaceChildren();
+ for(const [num,label] of [[Object.keys(plan.rooms).length,'Räume'],[devices.length,'Geräte'],[count,'eingerichtet']]){
+  const el=node('span','');el.append(node('strong',num),label);$('metrics').append(el)
+ }
+ const floors=new Map();
+ for(const [id,r] of orderedRooms()){
+  let floor=floors.get(r.floor);
+  if(!floor){
+   floor=node('details','');floor.className='floor';floor.dataset.floor=r.floor;floor.open=true;floor.append(node('summary',r.floor));
+   floors.set(r.floor,floor);$('roomlist').append(floor)
+  }
+  const rows=devices.filter(([,d])=>d.room===id);
+  const tools=group('tools',btn('+ Gerät',()=>openEditor('',{room:id})),btn('Bearbeiten',()=>openRoom(id)));
+  if(!usedRoom(id)){const del=btn('Löschen',()=>removeRoom(id));del.className='danger';tools.append(del)}
+  const progress=node('progress','');progress.max=Math.max(1,rows.length);progress.value=completed(rows);
+  const info=group('tools',node('strong',r.name),node('small',rows.length?progress.value+' von '+rows.length+' eingerichtet':'Keine Geräte'));
+  if(rows.length)info.append(progress);
+  const space=group('space',group('line',info,tools));
+  for(const row of rows)space.append(deviceRow(row));
+  floor.append(space)
+ }
+ if(!floors.size)$('roomlist').append(node('p','Beginne mit „+ Raum“.'));
+ $('positions').replaceChildren(...devices.map(deviceRow));
+ if(!devices.length)$('positions').append(node('p','Noch keine Geräte geplant.'));
+ const table=node('table',''),head=node('tr','');
+ for(const t of ['Hersteller','Modell','Geplant','Eingerichtet','Offen'])head.append(node('th',t));
+ table.append(head);
+ for(const [key,m] of Object.entries(catalog)){
+  const rows=devices.filter(([,d])=>d.family===key);if(!rows.length)continue;
+  const line=node('tr',''),done=completed(rows);
+  for(const t of [m.manufacturer,m.label,rows.length,done,rows.length-done])line.append(node('td',t));
+  table.append(line)
+ }
+ $('bom').replaceChildren(table,node('p','Gesamt · '+devices.length+' Geräte, davon '+(devices.length-count)+' noch einzurichten.'),node('small','Gezählt werden Planpositionen am Montageort. Offene Geräte können bereits gekauft sein.'));
+ showView(view)
+}
+
 let ready=false;
 async function load(restore=false){
  ready=false;$('workspace').inert=true;$('publish').disabled=true;$('reload').disabled=true;
@@ -100,21 +345,21 @@ async function load(restore=false){
  catch(err){throw Error('Hausplan konnte nicht geladen werden. '+err.message)}
  finally{$('reload').disabled=false}
 }
-async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope}=data);
+async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope,catalog}=data);released=structuredClone(plan);updatePresets(data);
  let restored=false;const saved=localStorage.getItem(draftKey());if(restore&&saved){const draft=JSON.parse(saved);if(draft.revision===revision){plan=draft.plan;restored=true}else{notify('Freigabe inzwischen geändert. Gespeicherter Entwurf benötigt Abgleich.');}}
- $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();edit();$('editor').open=false;if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!restore||!saved)notify('')}
+ $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();editClosed();if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!restore||!saved)notify('')}
 $('roomForm').onsubmit=guard(async()=>{const key=roomId||'raum-'+newUUID();plan.rooms[key]={name:$('roomName').value.trim(),floor:$('floor').value.trim(),area:$('area').value.trim()};resetRoom();changed();render();deviceFields(channelValues());preview()});$('cancelRoom').onclick=resetRoom;
-$('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+newUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();await api('preview',{plan:draft});plan=draft;edit();$('editor').open=false;changed();render()});
+$('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+newUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();await api('preview',{plan:draft});plan=draft;editClosed();changed();render()});
 $('cancelDevice').onclick=()=>{edit();$('editor').open=false};$('deviceForm').oninput=preview;
 $('deviceName').oninput=()=>{autoName=false};
 $('deviceName').onchange=()=>{if(!$('deviceName').value.trim()){autoName=true;suggestName();preview()}};
-$('model').onchange=()=>{legacyProfile=false;deviceFields(channelValues());preview()};
+$('model').onchange=()=>{legacyProfile=false;if(!position&&$('category').value==='Sonstige')$('category').value=catalog[$('model').value].category;deviceFields(channelValues());preview()};
 $('category').onchange=$('profile').onchange=()=>{deviceFields(channelValues());preview()};
 $('room').onchange=()=>{
  for(const r of $('channels').querySelectorAll('select'))if(!r.dataset.custom)r.value=$('room').value;
  suggestName();preview()
 };
-for(const k of ['site','ssid','broker','tls'])$(k).oninput=changed;
+for(const k of ['site','ssid','broker','tls'])$(k).oninput=()=>{changed();if(k!=='site')render()};
 $('publish').onclick=guard(async()=>{siteFields();await api('publish',{plan,revision});localStorage.removeItem(draftKey());await load();notify('Hausplan freigegeben.')});
 $('reload').onclick=guard(async()=>{if(!ready)return load(true);if(!dirty||confirm('Lokale Änderungen verwerfen?')){localStorage.removeItem(draftKey());await load()}});window.onbeforeunload=e=>{if(dirty)e.preventDefault()};guard(()=>load(true))();
 </script></html>
