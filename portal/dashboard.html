@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartHomeMaster · Kunden und Standorte</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{font:16px/1.5 system-ui,sans-serif;color:#142f30;background:#f4f6f4;accent-color:#086554}
+body,h1,h2,p{margin:0} header{background:#113839;color:white}header>div,main{max-width:1120px;margin:auto;padding:0 24px}
+header>div,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{height:74px}header strong{letter-spacing:-.5px;font-size:19px}header small{color:#aed6ca}
+header button{background:transparent;color:white;border-color:#62908a;margin-left:auto}
+.row{justify-content:space-between;margin:32px 0 18px}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px;line-height:1.2}
+h2{font-size:20px;letter-spacing:-.4px}small,.sub{color:#506967;font-size:14px}
+button,input,select,.open{font:inherit;border:1px solid #bdceca;background:white;color:#163936;border-radius:8px;padding:10px 14px}
+button,.open{cursor:pointer;font-size:14px;font-weight:600;text-decoration:none}
+button:hover,.open:hover{border-color:#0f8069;box-shadow:0 1px 5px #003d3220}
+.primary,.open{background:#096554;color:white;border-color:#096554}
+button:disabled{opacity:.55;cursor:wait}input,select{width:100%;min-width:0}
+#query{max-width:410px}label{display:grid;gap:5px;font-size:14px;font-weight:600}
+.panel,article,dialog{background:white;border:1px solid #d5e0dc;padding:22px;border-radius:14px}
+article{margin:12px 0}article>.row{margin:0 0 12px}.site{display:grid;grid-template-columns: minmax(150px,1.3fr) minmax(150px,1fr) auto;gap:12px;align-items:center;border-top:1px solid #e4ebe9;padding:16px 0 0;margin-top:16px}
+.site small{display:block;overflow-wrap:anywhere} .site strong,h2{overflow-wrap:anywhere}
+.tag{font-size:13px;font-weight:600;background:#e5f3ed;color:#115e4f;padding:4px 10px;border-radius:20px;display:inline-block}
+.warn{background:#fff0d6;color:#894711}.error{color:#a03920;overflow-wrap:anywhere}
+dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b252678;backdrop-filter:blur(2px)}
+#login{margin:10vh auto;width:min(430px,100%)}form{display:grid;gap:16px}
+#empty{text-align:center;padding:46px 16px}#empty p{margin:8px auto 20px;max-width:48ch}
+footer{padding:24px 0;color:#516c66;font-size:13px}
+@media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
+</style>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.4.0</small><button id="logout" hidden>Abmelden</button></div></header>
+<main>
+<form class="panel" id="login" hidden>
+<h1>Anmelden</h1><p class="sub">Kundenverwaltung für den Betreiber</p>
+<label>Masterpasswort<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="primary">Anmelden</button><output class="error"></output>
+</form>
+<section id="dashboard" hidden>
+<div class="row"><div><h1>Kunden &amp; Standorte</h1><p class="sub" id="count"></p></div><button class="primary" id="add">+ Kunde anlegen</button></div>
+<div class="row"><input type="search" id="query" placeholder="Kunde, Nummer oder Standort suchen" aria-label="Suche"><button id="refresh">Liste neu laden</button></div>
+<p class="error" id="message" role="status"></p><div id="list"></div>
+<div class="panel" id="empty" hidden><h2>Noch keine Kunden</h2><p class="sub">Lege zuerst einen Kunden an. Verbinde anschließend das private Repository des ersten Hauses.</p><button id="first">Ersten Kunden anlegen</button></div>
+<footer>Die Übersicht zeigt den zuletzt abgerufenen GitHub-Stand. „Liste neu laden“ fragt alle Standorte erneut ab. Entwürfe im Hausplan bleiben bis zur Freigabe im aktuellen Tab.</footer>
+</section>
+</main>
+<dialog id="client"><form id="customerForm">
+<h2>Kundendaten</h2>
+<label>Kundennummer<input name="number" maxlength="100" required placeholder="K-001"></label>
+<label>Name oder Firma<input name="name" maxlength="100" required></label>
+<label>Ansprechpartner (optional)<input name="contact" maxlength="100"></label>
+<output class="error"></output><div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Speichern</button></div>
+</form></dialog>
+<dialog id="location"><form id="siteForm" autocomplete="off">
+<h2 id="siteTitle"></h2><p class="sub" id="forCustomer"></p>
+<label>Standort in der Übersicht<input name="name" required maxlength="100" placeholder="Haus am See"></label>
+<label>Privates GitHub-Repository<input name="repo" required maxlength="100" placeholder="Eigentümer/Repository"></label>
+<label>Branch<input name="branch" required maxlength="100" value="main"></label>
+<label>GitHub-Token<input name="token" type="password" autocomplete="new-password"></label>
+<small id="tokenHelp"></small>
+<output class="error"></output><div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Prüfen und speichern</button></div>
+</form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let data={customers:{},sites:{}},stats={},epoch=0;
+function element(type,text,cls=''){
+ const e=document.createElement(type);e.textContent=text;e.className=cls;return e
+}
+function button(label,fn){const b=element('button',label);b.onclick=fn;return b}
+async function api(path,body={}){
+ const response=await fetch(path,{method:'POST',headers:{'X-Onboarding':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(response.status===401&&path!=='/api/login'){location.replace('/login');throw Error('Bitte neu anmelden.')}
+ if(!response.headers.get('Content-Type')?.includes('application/json'))throw Error('Anfrage fehlgeschlagen. Bitte neu laden.');
+ const result=await response.json();if(!response.ok)throw Error(result.error);return result
+}
+function submit(form,fn){
+ form.onsubmit=async e=>{
+  e.preventDefault();const out=form.querySelector('output'),save=form.querySelector('.primary');
+  out.textContent='';save.disabled=true;
+  try{await fn(Object.fromEntries(new FormData(form)))}
+  catch(error){out.textContent=error.message}finally{save.disabled=false}
+ }
+}
+function edit(form,values,save){
+ const dialog=form.parentElement;form.reset();form.querySelector('output').textContent='';
+ for(const input of form.querySelectorAll('input'))if(values[input.name]!=null)input.value=values[input.name];
+ dialog.onclose=()=>form.reset();
+ submit(form,async v=>{await save(v);dialog.close();await refresh()});dialog.showModal()
+}
+function customer(id){
+ edit($('customerForm'),data.customers[id]||{},v=>api('/api/customer',{...v,id}))
+}
+function site(customer,id){
+ const form=$('siteForm');
+ $('siteTitle').textContent=id?'Standort bearbeiten':'Standort verbinden';
+ $('forCustomer').textContent=data.customers[customer].name;
+ form.elements.repo.readOnly=form.elements.branch.readOnly=!!id;
+ form.elements.token.required=!id;
+ $('tokenHelp').textContent=id?'Leer lassen, um den bisherigen Token zu behalten. Die Zuordnung zum Repository bleibt fest.':'Eigenen Token nur für dieses Repository mit Lese- und Schreibrecht auf Contents verwenden. Die Prüfung liest den Hausplan, ohne ihn zu ändern.';
+ edit(form,data.sites[id]||{},v=>api('/api/site',{...v,id,customer}))
+}
+function showStats(el,info){
+ el.replaceChildren();
+ if(!info){el.textContent='Stand offen';return}
+ if(info.error){el.append(element('small',info.error,'error'));return}
+ el.append(element('span',info.status,'tag'+(['Abweichung','Planänderung offen'].includes(info.status)?' warn':'')),
+ element('small',info.done+' von '+info.planned+' eingerichtet'+(info.revision?' · '+info.revision:'')))
+}
+function render(){
+ const list=$('list'),q=$('query').value.toLowerCase().trim();list.replaceChildren();
+ const customers=Object.entries(data.customers).sort((a,b)=>a[1].name.localeCompare(b[1].name,'de'));
+ $('count').textContent=customers.length+' Kunden · '+Object.keys(data.sites).length+' Standorte';
+ $('empty').hidden=customers.length>0;
+ for(const [id,c] of customers){
+  const sites=Object.entries(data.sites).filter(([,s])=>s.customer===id);
+  if(![c.name,c.number,c.contact,...sites.map(([,s])=>s.name)].join(' ').toLowerCase().includes(q))continue;
+  const card=element('article',''),row=element('div','','row'),title=element('div',''),actions=element('div','','actions');
+  title.append(element('h2',c.name),element('small',c.number+(c.contact==='–'?'':' · '+c.contact)));
+  actions.append(button('Bearbeiten',()=>customer(id)),button('+ Standort',()=>site(id)));
+  row.append(title,actions);card.append(row);
+  if(!sites.length)card.append(element('small','Noch kein Standort verbunden.'));
+  for(const [key,s] of sites){
+   const line=element('div','','site'),label=element('div',''),state=element('div',''),links=element('div','','actions');
+   label.append(element('strong',s.name),element('small',s.repo+' · '+s.branch));
+   state.id='status-'+key;showStats(state,stats[key]);
+   const open=element('a','Hausplan öffnen →','open');open.href='/sites/'+key+'/';
+   links.append(button('Verbindung',()=>site(id,key)),open);line.append(label,state,links);card.append(line)
+  }
+  list.append(card)
+ }
+ if(customers.length&&!list.children.length)list.append(element('p','Keine Treffer.'))
+}
+async function refresh(force=false){
+ const run=++epoch;$('message').textContent='';
+ try{const result=await api('/api/list');if(run!==epoch)return;data=result;stats={};render();
+ const queue=Object.keys(data.sites);
+ async function worker(){
+  while(run===epoch&&queue.length){
+   const key=queue.shift();let info;
+   try{info=await api('/sites/'+key+'/api/house-summary',{refresh:force})}catch(err){info={error:err.message}}
+   if(run!==epoch)return;
+   stats[key]=info;const el=$('status-'+key);if(el)showStats(el,info)
+  }
+ }
+ await Promise.all([worker(),worker(),worker()])
+ }catch(err){$('message').textContent=err.message}
+}
+for(const cancel of document.querySelectorAll('.cancel'))cancel.onclick=()=>cancel.closest('dialog').close();
+if(location.pathname==='/login'){
+ $('login').hidden=false;submit($('login'),async v=>{await api('/api/login',v);location.replace('/')})
+}else{
+ $('logout').hidden=$('dashboard').hidden=false;
+ $('logout').onclick=async()=>{await api('/api/logout');sessionStorage.clear();location.replace('/login')};
+ $('query').oninput=render;$('refresh').onclick=()=>refresh(true);$('add').onclick=$('first').onclick=()=>customer();
+ refresh()
+}
+</script>
+</html>

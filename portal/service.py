@@ -1,0 +1,254 @@
+"""SmartHomeMaster 0.4.0. Operator-only client for independent private site repositories."""
+import asyncio
+import getpass
+import html
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+import time
+from urllib.parse import quote
+import webbrowser
+
+import aiohttp
+from aiohttp import web
+
+ROOT = Path(__file__).resolve().parent
+HA = ROOT.parent / "shelly_onboarding"
+sys.path.insert(0, str(HA))
+from house import Repository, require
+from planner import planner_action
+from registry_store import Directory, clean
+
+
+PRINCIPAL = web.RequestKey("principal", str)
+BODY = web.RequestKey("data", dict)
+
+
+class SiteRepo(Repository):
+    def __init__(self, http, site):
+        super().__init__(http, site["repo"], site["token"], site["branch"])
+        self.expected = site.get("github_id")
+
+    async def check(self):
+        meta = await self.request("GET", "")
+        require(meta.get("private") is True, "Nur private Repositories sind zulässig.")
+        self.github_id = meta["id"]
+        require(self.expected is None or self.github_id == self.expected,
+                "Repository-Identität geändert. Zuordnung prüfen.")
+        await self.request("GET", "/branches/" + quote(self.branch, safe=""))
+
+
+def authorize(principal, permission, site_id=None):
+    # Only the operator can authenticate today. No client-supplied roles or scopes.
+    if principal != "operator":
+        raise web.HTTPForbidden()
+    if permission in ("directory", "manage"):
+        return
+    if not site_id or permission not in ("load", "preview", "publish", "summary"):
+        raise web.HTTPForbidden()
+
+
+def summary(state):
+    devices = state["plan"]["devices"]
+    bound = {x.get("position"): x for x in state["stock"].values() if x.get("position") in devices}
+    done = sum(v.get("step") == "Fertig" for v in bound.values())
+    diff = sum(bool(v.get("differences")) for v in bound.values())
+    pending = sum(v.get("applied") != state["hashes"][k] for k,v in bound.items() if v.get("step") == "Fertig")
+    status = ("Abweichung" if diff else "Planänderung offen" if pending else
+              "Eingerichtet" if devices and done == len(devices) else
+              "Inbetriebnahme" if bound else "Planung" if state["revision"] else "Ohne Freigabe")
+    return dict(planned=len(devices), done=done, status=status, revision=state["revision"][:8])
+
+
+def create(directory, origin, repo_factory=SiteRepo):
+    sessions = {}
+    summaries = {}
+    next_login = 0
+    limit = asyncio.Semaphore(3)
+    secure = origin.startswith("https://")
+    cookie = "__Host-shm" if secure else "shm_local"
+
+    @web.middleware
+    async def gate(request, handler):
+        if request.host != origin.split("://", 1)[1]:
+            raise web.HTTPForbidden()
+        if request.method == "POST" and (request.headers.get("Origin") != origin or
+                request.headers.get("X-Onboarding") != "1" or request.content_type != "application/json"):
+            raise web.HTTPForbidden()
+        session = request.cookies.get(cookie, "")
+        now = time.monotonic()
+        if request.path not in ("/login", "/api/login") and sessions.get(session, 0) <= now:
+            if request.method == "GET":
+                raise web.HTTPFound("/login")
+            return web.json_response({"error": "Sitzung abgelaufen. In einem zweiten Tab neu anmelden."}, status=401)
+        if session in sessions and sessions[session] > now:
+            request[PRINCIPAL] = "operator"
+            sessions[session] = now + 1800
+        try:
+            if request.method == "POST":
+                request[BODY] = await request.json()
+                require(isinstance(request[BODY], dict), "Formular prüfen.")
+            return await handler(request)
+        except (aiohttp.ClientError, TimeoutError):
+            return web.json_response({"error":"GitHub nicht erreichbar. Verbindung prüfen."}, status=502)
+        except (KeyError, TypeError, AttributeError, UnicodeError):
+            return web.json_response({"error":"Ungültige oder unvollständige Daten."}, status=400)
+        except ValueError as exc:
+            return web.json_response({"error":str(exc)}, status=400)
+
+    async def headers(request, response):
+        response.headers.update({"Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
+            "Referrer-Policy":"no-referrer", "Content-Security-Policy":
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"})
+
+    app = web.Application(middlewares=[gate])
+    app.on_response_prepare.append(headers)
+    async def setup(app):
+        nonlocal http
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25),
+                                        cookie_jar=aiohttp.DummyCookieJar()) as http:
+            yield
+    http = None
+    app.cleanup_ctx.append(setup)
+
+    async def login(request):
+        nonlocal next_login
+        now = time.monotonic()
+        if now < next_login:
+            return web.json_response({"error":"Bitte kurz warten."}, status=429)
+        next_login = now + 2
+        password = request[BODY].get("password")
+        if not isinstance(password, str) or not await asyncio.to_thread(directory.authenticate, password):
+            return web.json_response({"error":"Anmeldung fehlgeschlagen."}, status=401)
+        for key in list(sessions):
+            if sessions[key] <= now:
+                sessions.pop(key)
+        key = secrets.token_urlsafe(32)
+        sessions[key] = now + 1800
+        response = web.json_response({})
+        response.set_cookie(cookie, key, httponly=True, secure=secure, samesite="Strict", path="/")
+        return response
+
+    async def logout(request):
+        sessions.pop(request.cookies.get(cookie), None)
+        response = web.json_response({})
+        response.del_cookie(cookie, path="/", secure=secure)
+        return response
+
+    async def home(request):
+        return web.FileResponse(ROOT / "dashboard.html")
+
+    async def listing(request):
+        authorize(request[PRINCIPAL], "directory")
+        data = directory.read()
+        return web.json_response(dict(customers=data["customers"], sites={
+            k:{f:v[f] for f in ("name","customer","repo","branch")} for k,v in data["sites"].items()}))
+
+    async def save_customer(request):
+        authorize(request[PRINCIPAL], "manage")
+        return web.json_response({"id":directory.save_customer(request[BODY])})
+
+    async def save_site(request):
+        authorize(request[PRINCIPAL], "manage")
+        body = request[BODY]
+        existing = body.get("id")
+        data = directory.read()
+        if existing:
+            item = data["sites"][existing]
+        else:
+            require(body["customer"] in data["customers"], "Kunde unbekannt.")
+            item = dict(customer=body["customer"], repo=clean(body["repo"], "Repository"),
+                        branch=clean(body["branch"], "Branch"))
+        item["name"] = clean(body.get("name"), "Standort")
+        token = body.get("token") or item.get("token")
+        require(isinstance(token, str) and re.fullmatch(r"[a-zA-Z0-9_]+", token),
+                "GitHub-Token prüfen.")
+        item["token"] = token
+        repo = repo_factory(http, item)
+        state = await planner_action(repo, "load", {})
+        item["github_id"] = repo.github_id
+        key = directory.save_site(item, existing)
+        summaries[key] = (time.monotonic(), summary(state))
+        return web.json_response({"id":key, **summary(state)})
+
+    async def site(request):
+        key = request.match_info["site"]
+        action = request.match_info.get("action", "load")
+        authorize(request[PRINCIPAL], action, key)
+        data = directory.read()
+        item = data["sites"].get(key)
+        if not item:
+            return web.json_response({"error":"Standort unbekannt."}, status=404)
+        if request.method == "GET":
+            customer = data["customers"][item["customer"]]
+            caption = html.escape(" · ".join([customer["number"], customer["name"], item["name"]]))
+            nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
+            page = (HA / "planner.html").read_text(encoding="utf-8")
+            page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
+            page = page.replace("Version 0.3.3", "Zentrale 0.4.0 · Hausplan 0.3.3")
+            return web.Response(text=page, content_type="text/html")
+        if action == "summary" and not request[BODY].get("refresh") and key in summaries:
+            when, cached = summaries[key]
+            if time.monotonic() - when < 300:
+                return web.json_response(cached)
+        repo = repo_factory(http, item)
+        async with limit:
+            result = await planner_action(repo, "load" if action=="summary" else action, request[BODY])
+        if action == "publish":
+            summaries.pop(key, None)
+        elif action in ("summary","load"):
+            summaries[key] = (time.monotonic(), summary(result))
+        if action == "summary":
+            result = summary(result)
+        if action == "load":
+            result["scope"] = key
+        return web.json_response(result)
+
+    app.router.add_get("/login", home)
+    app.router.add_post("/api/login", login)
+    app.router.add_post("/api/logout", logout)
+    app.router.add_get("/", home)
+    app.router.add_post("/api/list", listing)
+    app.router.add_post("/api/customer", save_customer)
+    app.router.add_post("/api/site", save_site)
+    app.router.add_get("/sites/{site}/", site)
+    app.router.add_post("/sites/{site}/api/house-{action}", site)
+    return app
+
+
+def main():
+    os.umask(0o077)
+    folder = Path(os.environ.get("SHM_DATA") or Path.home() / ".smarthomemaster")
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    file = folder / "kunden.db"
+    origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
+    require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
+            "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
+    print("SmartHomeMaster 0.4.0 ·", file)
+    new = not file.exists()
+    if new:
+        print("Erster Start. Neues Masterpasswort wählen und sicher aufbewahren. Mindestens 16 Zeichen.")
+    password = getpass.getpass("Masterpasswort (Eingabe bleibt unsichtbar) > ")
+    if new:
+        require(password == getpass.getpass("Masterpasswort wiederholen > "), "Passwörter stimmen nicht überein.")
+    directory = Directory(file, password)
+    del password
+    app = create(directory, origin)
+    def started(_):
+        print("Im Browser öffnen", origin, "· Beenden mit Strg+C")
+        if origin.startswith("http:"):
+            webbrowser.open(origin)
+    try:
+        web.run_app(app, host="127.0.0.1", port=8410, access_log=None, print=started)
+    finally:
+        directory.db.close()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError) as exc:
+        sys.exit(str(exc))

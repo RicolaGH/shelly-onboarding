@@ -1,0 +1,121 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from copy import deepcopy
+
+from aiohttp.test_utils import TestClient, TestServer
+
+sys.path.insert(0,str(Path(__file__).parent))
+from service import create, authorize, SiteRepo
+from registry_store import Directory
+from house import PLAN, STOCK
+from aiohttp import web
+from unittest.mock import AsyncMock
+
+PW = "only-used-in-unit-tests"
+ORIGIN = "http://127.0.0.1:8410"
+
+
+class Fake:
+    def __init__(self, http, item):
+        self.base = item["repo"]
+        self.branch = item["branch"]
+        self.github_id = self.base.lower()
+
+    async def check(self):
+        if self.base.endswith("/public"):
+            raise ValueError("Nur private Repositories sind zulässig.")
+
+    async def read(self, path, default):
+        return deepcopy(self.store.get((self.base,path), (default,"")))
+
+    async def write(self, path, body, sha, message):
+        _, old = await self.read(path, {})
+        if sha != old:
+            raise ValueError("Konflikt")
+        self.store[self.base,path] = deepcopy(body), old+"x"
+        return old+"x"
+
+
+class ServiceTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name)/"test.db"
+        Fake.store = {}
+        self.directory = Directory(self.path, PW)
+        self.client = TestClient(TestServer(create(self.directory, ORIGIN, Fake)))
+        await self.client.start_server()
+        self.headers = {"Origin":ORIGIN,"Host":"127.0.0.1:8410","X-Onboarding":"1"}
+
+    async def asyncTearDown(self):
+        await self.client.close()
+        self.directory.db.close()
+        self.tmp.cleanup()
+
+    async def post(self,path,body=None,status=200):
+        response = await self.client.post(path,json=body or {},headers=self.headers)
+        data = await response.json()
+        self.assertEqual(response.status,status,data)
+        return data
+
+    async def login(self):
+        await self.post("/api/login",{"password":PW})
+
+    async def add(self,number,repo):
+        c = await self.post("/api/customer",dict(number=number,name="Familie "+number))
+        payload = dict(customer=c["id"],repo=repo,branch="main",token="private_TEST_token",name="Haus "+number)
+        site = await self.post("/api/site",payload)
+        return "/sites/"+site["id"]+"/",payload
+
+    async def test_access(self):
+        await self.post("/api/list",status=401)
+        with self.assertRaises(web.HTTPForbidden):
+            authorize("customer","load","someone-else")
+        await self.login()
+        for bad in [{"Origin":"https://other.invalid"},{"Host":"other.invalid"},{"X-Onboarding":"0"}]:
+            r = await self.client.post("/api/list",headers={**self.headers,**bad},json={})
+            self.assertEqual(r.status,403)
+        await self.post("/sites/invalid/api/house-load",status=404)
+        await self.post("/api/logout")
+        await self.post("/api/list",status=401)
+
+    async def test_separation_and_existing_plan(self):
+        await self.login()
+        original = dict(schema=1,site="Bestand",rooms={"r":dict(floor="Erdgeschoss",name="Gästebad")},
+            devices={"d":dict(family="shelly2pmg4",category="Rollo",profile="cover",name="Rollo_Gästebad",room="r",full_floor=True)})
+        Fake.store["test/a",PLAN] = original,"old"
+        a,config = await self.add("A","test/a")
+        b,other = await self.add("B","test/b")
+        self.assertEqual(len(Fake.store),1)
+        self.assertEqual((await self.post(a+"api/house-summary"))["planned"],1)
+        self.assertEqual((await self.post(b+"api/house-summary"))["planned"],0)
+        self.assertNotIn(config["token"],str(await self.post("/api/list")))
+        self.assertNotIn(config["token"].encode(),self.path.read_bytes())
+        page = await (await self.client.get(a,headers=self.headers)).text()
+        self.assertIn("Familie A",page)
+        self.assertNotIn("Familie B",page)
+        self.assertNotIn("localStorage",page)
+        self.assertNotIn(config["token"],page)
+        load = await self.post(a+"api/house-load")
+        self.assertEqual(load["plan"],original)
+        self.assertNotEqual(load["scope"], (await self.post(b+"api/house-load"))["scope"])
+        load["plan"]["site"]="Changed"
+        await self.post(a+"api/house-publish",{**load,"repo":"test/b","customer":other["customer"]})
+        self.assertNotIn(("test/b",PLAN),Fake.store)
+        await self.post(a+"api/house-publish",load,400)
+        await self.post("/api/site",{**other,"repo":"TEST/A","branch":"other"},400)
+        await self.post("/api/site",{**other,"repo":"test/public"},400)
+        await self.post("/api/site",{**other,"repo":"test/c"})
+        with self.assertRaises(ValueError):
+            Directory(self.path,"other-password-for-test")
+        reopened=Directory(self.path,PW)
+        self.assertEqual(len(reopened.read()["sites"]),3)
+        reopened.db.close()
+
+    async def test_identity_change(self):
+        repo=SiteRepo(None,dict(repo="test/a",token="test",branch="main",github_id=42))
+        for meta in ({"private":True,"id":43},{"private":False,"id":42}):
+            repo.request=AsyncMock(return_value=meta)
+            with self.assertRaises(ValueError):
+                await repo.check()

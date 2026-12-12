@@ -25,7 +25,7 @@ export HOUSE_PASSWORD
 .venv/bin/python shelly_onboarding/planner.py
 ```
 
-Der Server lauscht auf `127.0.0.1:8100`. Benutzername `planer`, eigenes Passwort mit mindestens 16 Zeichen. Für Zugriff über das Internet einen HTTPS-Reverse-Proxy auf diesem Host vorschalten. Zugangsdaten serverseitig hinterlegen. Browser und HA kommunizieren unabhängig mit ihrem jeweiligen Server. Alternativ lässt sich das App-Dockerimage mit dem Einstiegspunkt `python /app/planner.py` und den gleichen Umgebungsvariablen nutzen. Im Container `HOUSE_BIND=0.0.0.0` setzen und den Port auf dem Host nur an Loopback bzw. das interne Proxy-Netz binden. Ein Webplaner pro Standort. Der Betrieb eines zentralen Dienstes für mehrere Kunden erfordert eine zusätzliche Benutzer- und Standortverwaltung.
+Der Server lauscht auf `127.0.0.1:8100`. Benutzername `planer`, eigenes Passwort mit mindestens 16 Zeichen. Für Zugriff über das Internet einen HTTPS-Reverse-Proxy auf diesem Host vorschalten. Zugangsdaten serverseitig hinterlegen. Browser und HA kommunizieren unabhängig mit ihrem jeweiligen Server. Alternativ lässt sich das App-Dockerimage mit dem Einstiegspunkt `python /app/planner.py` und den gleichen Umgebungsvariablen nutzen. Im Container `HOUSE_BIND=0.0.0.0` setzen und den Port auf dem Host nur an Loopback bzw. das interne Proxy-Netz binden. Ein Webplaner pro Standort. Für mehrere Kunden und Standorte mit einem Betreiberzugang gibt es die [Service-Zentrale](portal/README.md).
 
 ## Planen und ausführen
 
