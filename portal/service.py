@@ -1,4 +1,4 @@
-"""SmartHomeMaster 0.4.1. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.4.2. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
 import html
@@ -235,7 +235,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
             page = (HA / "planner.html").read_text(encoding="utf-8")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.3.3", "Zentrale 0.4.1 · Hausplan 0.3.3")
+            page = page.replace("Version 0.3.3", "Zentrale 0.4.2 · Hausplan 0.3.3")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -297,7 +297,7 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.4.1 ·", file)
+    print("SmartHomeMaster 0.4.2 ·", file)
     if sys.argv[1:] == ["--restore"]:
         asyncio.run(recover(file))
         return

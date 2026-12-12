@@ -30,7 +30,7 @@ dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b
 footer{padding:24px 0;color:#516c66;font-size:13px}
 @media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.4.1</small><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.4.2</small><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <form class="panel" id="login" hidden>
 <h1>Anmelden</h1><p class="sub">Kundenverwaltung für den Betreiber</p>
@@ -43,6 +43,7 @@ footer{padding:24px 0;color:#516c66;font-size:13px}
 <div class="actions"><strong>Kundenverzeichnis</strong><span id="syncState" role="status" class="tag">Wird geprüft …</span></div>
 <p class="sub" style="margin:8px 0 14px" id="syncDetails"></p>
 <div class="actions"><button id="syncNow" class="primary" hidden>Jetzt abgleichen</button><button id="configure">GitHub verbinden</button><button id="backup">Verschlüsselte Sicherung speichern</button></div>
+<p class="sub" id="syncFeedback" role="status" aria-live="polite"></p>
 </section>
 <div class="row"><input type="search" id="query" placeholder="Kunde, Nummer oder Standort suchen" aria-label="Suche"><button id="refresh">Liste neu laden</button></div>
 <p class="error" id="message" role="status"></p><div id="list"></div>
@@ -102,6 +103,7 @@ function edit(form,values,save){
  for(const input of form.querySelectorAll('input'))if(values[input.name]!=null)input.value=values[input.name];
  dialog.onclose=()=>form.reset();
  const version=data.sync.version;
+ $('syncFeedback').textContent='';
  submit(form,async v=>{await save({...v,version});dialog.close();await refresh()});dialog.showModal()
 }
 function customer(id){
@@ -137,9 +139,24 @@ $('configure').onclick=()=>{
  edit(form,data.sync,v=>api('/api/connect',v))
 };
 $('syncNow').onclick=async()=>{
- $('syncNow').disabled=true;
- try{await api('/api/sync');await refresh()}catch(e){$('message').textContent=e.message}
- finally{$('syncNow').disabled=false}
+ const btn=$('syncNow'),out=$('syncFeedback');
+ btn.disabled=true;btn.textContent='Abgleich läuft …';out.className='sub';
+ out.textContent='Kundenverzeichnis auf GitHub wird geprüft …';
+ try{
+  const before=data.sync;
+  const result=await api('/api/sync');
+  syncStatus(result);
+  const time=new Date().toLocaleTimeString('de-DE');
+  if(result.error||result.dirty){
+   out.className='error';
+   out.textContent=time+' · Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten.';
+  }else{
+   out.textContent=time+' · '+(before.dirty?'Lokaler Stand auf GitHub bestätigt.':
+    before.version===result.version?'Erfolgreich geprüft. Keine Änderungen.':'Kundenverzeichnis von GitHub übernommen.');
+  }
+  await refresh()
+ }catch(e){out.className='error';out.textContent='Abgleich fehlgeschlagen. '+e.message}
+ finally{btn.disabled=false;btn.textContent='Jetzt abgleichen'}
 };
 $('backup').onclick=async()=>{
  try{

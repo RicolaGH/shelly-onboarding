@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 sys.path.insert(0,str(Path(__file__).parent))
 from service import create
 from registry_store import Directory
-from registry_sync import GitHubRegistry, Sync, restore
+from registry_sync import GitHubRegistry, Sync, restore, git_id
 from test_service import PW, ORIGIN
 
 CONFIG = dict(repo="example/registry", branch="main", token="not_a_real_token")
@@ -132,13 +132,33 @@ class SyncTests(unittest.IsolatedAsyncioTestCase):
         r.request=AsyncMock(side_effect=[{"private":True,"id":1},{},{"sha":"house"}])
         with self.assertRaises(ValueError):
             await r.fetch()
+        sha="f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"  # git hash-object for abc
         r.request=AsyncMock(side_effect=[{"private":True,"id":1},{},None,None,
-            dict(type="file",encoding="base64",size=3,content="YWJj",sha="previous"),{"content":{"sha":"new"}}])
-        self.assertEqual(await r.fetch(),(b"abc","previous",1))
-        self.assertEqual(await r.push(b"changed","previous"),"new")
+            dict(type="file",encoding="base64",size=3,content="YWJj",sha=sha),{"content":{"sha":git_id(b"changed")}}])
+        self.assertEqual(await r.fetch(),(b"abc",sha,1))
+        self.assertEqual(await r.push(b"changed",sha),git_id(b"changed"))
         body=r.request.call_args.kwargs["json"]
-        self.assertEqual(body["sha"],"previous")
+        self.assertEqual(body["sha"],sha)
         self.assertEqual(base64.b64decode(body["content"]),b"changed")
+
+    async def test_incomplete_download_and_wrong_size(self):
+        blob=self.a.export()
+        sha=git_id(blob)
+        item=dict(type="file",encoding="base64",size=len(blob),
+                  content=base64.encodebytes(blob).decode(),sha=sha)
+        r=GitHubRegistry(None,dict(CONFIG,github_id=1))
+        for bad in (dict(item,content="YWJj"),dict(item,content="!"),
+                    dict(item,size=len(blob)+1),dict(item,content=base64.b64encode(b"x"*len(blob)).decode())):
+            r.request=AsyncMock(side_effect=[{"private":True,"id":1},{},bad,item])
+            self.assertEqual(await r.fetch(),(blob,sha,1))
+            self.assertEqual(r.request.call_args.args,("GET","/git/blobs/"+sha))
+        r.request=AsyncMock(side_effect=[{"private":True,"id":1},{},dict(item,content="YWJj"),dict(item,content="YWJj")])
+        with self.assertRaisesRegex(ValueError,"verifiziert"):
+            await r.fetch()
+        self.assertTrue(all(call.args[0]=="GET" for call in r.request.call_args_list))
+        r.request=AsyncMock(return_value={"content":{"sha":sha}})
+        with self.assertRaisesRegex(ValueError,"Prüfsumme"):
+            await r.push(b"changed",sha)
 
     async def test_web_offline_and_retry(self):
         app=create(self.a.directory,ORIGIN,remote_factory=lambda *_:self.remote)

@@ -36,6 +36,27 @@ def separate(data, config):
                 "Für die Zentrale ein separates privates Repository verwenden.")
 
 
+def git_id(content):
+    # Git's object identifier, independent of the API's size field.
+    header = f"blob {len(content)}\0".encode("ascii")
+    return hashlib.sha1(header + content, usedforsecurity=False).hexdigest()
+
+
+def verified_content(item, sha):
+    if item.get("encoding") != "base64" or item.get("sha") != sha:
+        return None
+    content = item.get("content")
+    if not isinstance(content, str) or len(content) > 2 * LIMIT:
+        return None
+    try:
+        blob = base64.b64decode("".join(content.split()), validate=True)
+    except ValueError:
+        return None
+    if 0 < len(blob) <= LIMIT and git_id(blob) == sha:
+        return blob
+    return None
+
+
 class GitHubRegistry(Repository):
     def __init__(self, http, config):
         super().__init__(http, config["repo"], config["token"], config["branch"])
@@ -54,11 +75,20 @@ class GitHubRegistry(Repository):
         item = await self.request("GET", FILE, params=params)
         if item is None:
             return b"", "", meta["id"]
-        require(item.get("type") == "file" and item.get("encoding") == "base64" and
-                0 < item["size"] <= LIMIT, "registry.enc ist ungültig oder zu groß.")
-        blob = base64.b64decode("".join(item["content"].split()), validate=True)
-        require(len(blob) == item["size"], "Unvollständige Sicherung.")
-        return blob, item["sha"], meta["id"]
+        sha = item.get("sha")
+        require(item.get("type") == "file" and isinstance(sha, str) and
+                re.fullmatch(r"[a-f0-9]{40}", sha), "Ungültige GitHub-Dateireferenz für registry.enc.")
+        blob = verified_content(item, sha)
+        if blob is None or len(blob) != item.get("size"):
+            # Read the exact same revision. Never mix data from two branch heads.
+            retry = await self.request("GET", "/git/blobs/" + sha)
+            second = verified_content(retry, sha)
+            if second is not None:
+                blob = second
+            if blob is None:
+                raise ValueError(f"registry.enc konnte nicht verifiziert werden (Stand {sha[:8]}, "
+                                 f"gemeldet {item.get('size')} Bytes). Abgleich gestoppt. Lokale Sicherung speichern.")
+        return blob, sha, meta["id"]
 
     async def push(self, content, previous):
         require(len(content) <= LIMIT, "Verzeichnis über 1 MB. Bitte lokal sichern.")
@@ -67,7 +97,9 @@ class GitHubRegistry(Repository):
         if previous:
             body["sha"] = previous
         result = await self.request("PUT", FILE, json=body)
-        return result["content"]["sha"]
+        sha = result["content"]["sha"]
+        require(sha == git_id(content), "GitHub hat eine abweichende Prüfsumme gemeldet. Erneut abgleichen.")
+        return sha
 
 
 def unpack(blob, cipher, salt):

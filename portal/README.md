@@ -1,4 +1,4 @@
-# SmartHomeMaster · Service-Zentrale 0.4.1
+# SmartHomeMaster · Service-Zentrale 0.4.2
 
 Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.3.3 aus demselben Quellpaket. Für diese Version ist kein neues HA-Update notwendig.
 
@@ -11,6 +11,10 @@ Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte 
 3. `portal/Start.cmd` doppelt anklicken. Beim ersten Start werden die Pakete in einer eigenen Python-Umgebung unter `%LOCALAPPDATA%\SmartHomeMaster\venv040` installiert.
 4. Ein eigenes starkes Masterpasswort mit mindestens 16 Zeichen wählen, zweimal eingeben und im Passwortmanager sichern. Die Eingabe bleibt unsichtbar. Es gibt keine Rücksetzfunktion für das verschlüsselte Verzeichnis.
 5. [Lokale Zentrale öffnen](http://127.0.0.1:8410/) und mit demselben Passwort anmelden. Das Startfenster geöffnet lassen. Zum Beenden abmelden und im Startfenster Strg+C drücken.
+
+## Update von 0.4.1
+
+Bei „Abgleich offen“ zuerst **Verschlüsselte Sicherung speichern**. Die alte Zentrale mit Strg+C beenden und das neue Archiv separat entpacken. Auf demselben Rechner **portal/Start.cmd** mit demselben Benutzer und Masterpasswort starten. Die vorhandene Datenbank und die bisherige Verbindung werden weiterverwendet. Bei abweichender Dateigröße versucht die Zentrale, die gleiche Git-Version erneut über die Blob-API abzurufen. Ohne gültige Prüfsumme stoppt der Abgleich. Bei wiederholten Fehlern die vollständige Statusmeldung prüfen und beide Datenstände behalten.
 
 ## Update von 0.4.0 und GitHub-Sicherung
 
