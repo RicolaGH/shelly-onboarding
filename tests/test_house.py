@@ -151,3 +151,40 @@ class House(unittest.IsolatedAsyncioTestCase):
                 p["devices"]["stern"] = dict(name="Stern", family="plug", room="og", category="Licht")
                 resp = await client.post("/api/house-publish", headers=headers, json=dict(plan=p, revision=loaded["revision"]))
                 self.assertEqual((await resp.json())["previews"]["stern"], "shellies/OG/Kind/Licht/Stern")
+
+    async def test_ingress_first_room(self):
+        from aiohttp import web
+        from aiohttp.test_utils import TestClient, TestServer
+        from app import create_app
+
+        @web.middleware
+        async def supervisor(request, handler):
+            return await handler(request.clone(remote="172.30.32.2"))
+
+        self.repo.files.clear()
+        self.c.lock = asyncio.Lock()
+        app = create_app(self.c)
+        app.cleanup_ctx.clear()  # No radio or background jobs in this test.
+        app.middlewares.insert(0, supervisor)
+        with patch("housesync.repository", return_value=self.repo):
+            async with TestClient(TestServer(app)) as client:
+                async def call(action, **data):
+                    response = await client.post("/api/house-" + action, json=data,
+                                                 headers={"X-Onboarding": "1"})
+                    body = await response.json()
+                    self.assertEqual(response.status, 200, body)
+                    return body
+
+                loaded = await call("load")
+                plan = loaded["plan"]
+                self.assertEqual(plan, house.EMPTY)
+                plan["site"] = "Musterhaus"
+                room = "raum-5c359359-626e-49ff-aa5d-f1bea88977d4"
+                plan["rooms"][room] = dict(floor="EG", name="Küche", area="")
+                saved = await call("publish", plan=plan, revision=loaded["revision"])
+                self.assertEqual((await call("load"))["plan"], plan)
+                plan["devices"]["stecker"] = dict(name="Test", family="plug", room=room, category="Licht")
+                self.assertIn("stecker", (await call("preview", plan=plan))["previews"])
+                await call("publish", plan=plan, revision=saved["revision"])
+                self.assertEqual((await call("load"))["plan"], plan)
+

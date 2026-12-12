@@ -626,7 +626,7 @@ class Assistant:
         jobs = self.db["jobs"]
         busy = self.task and not self.task.done()
         if action.startswith("house-"):
-            return await planner_action(housesync.repository(self), action[5:], d)
+            return await planner_action(housesync.repository(self), action.removeprefix("house-"), d)
         if action == "plan-options":
             bucket = housesync.cache(self)
             return dict(revision=bucket["revision"], positions=housesync.available(self, d["family"]), notice=bucket["notice"])
@@ -847,7 +847,7 @@ def create_app(controller):
 
     app = web.Application(middlewares=[ingress])
     async def page(request):
-        return web.FileResponse(Path(__file__).with_name("index.html"))
+        return web.FileResponse(Path(__file__).with_name("index.html"), headers={"Cache-Control": "no-store"})
     async def api(request):
         try:
             d = await request.json()
@@ -877,7 +877,7 @@ def create_app(controller):
             await controller.http.close()
     app.cleanup_ctx.append(ctx)
     async def planner(request):
-        return web.FileResponse(Path(__file__).with_name("planner.html"))
+        return web.FileResponse(Path(__file__).with_name("planner.html"), headers={"Cache-Control": "no-store"})
     app.router.add_get("/planner", planner)
     app.router.add_get("/",page)
     app.router.add_post("/api/{action}",api)

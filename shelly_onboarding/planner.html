@@ -2,11 +2,11 @@
 <style>
 :root{font:16px/1.45 system-ui;color:#183735;background:#f1f5f2;accent-color:#06665d}
 *{box-sizing:border-box}main{max-width:970px;margin:auto;padding:1rem}header,section{margin:1rem 0}section{border:1px solid #cedbd4;border-radius:12px;padding:1rem;background:#fff}h1,h2,h3{line-height:1.15;margin:.3rem 0 .75rem}h2{font-size:1.18rem}label{display:grid;gap:.22rem;font-size:.88rem}input,select,button{padding:.53rem;border:1px solid #aebfb7;border-radius:6px;color:inherit;background:white;font:inherit;min-width:0}button{cursor:pointer;margin:.35rem .25rem .25rem 0}button.primary{background:#08675e;color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.6rem}article{padding:.6rem 0;border-top:1px solid #dfe8e2}output{display:block;overflow-wrap:anywhere}#notice{position:sticky;top:0;background:#f1f5f2;color:#854410;z-index:1}code{overflow-wrap:anywhere}small{color:#4a665a}[hidden]{display:none!important}
-</style><main><header><h1>Hausplan</h1><p id="revision"></p></header><output id="notice" role="status"></output>
+</style><main><header><h1>Hausplan</h1><small>Version 0.3.2</small><p id="revision"></p></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
 <section><h2>Standort</h2><label>Name des Standorts<input id="site" maxlength="64"></label><details><summary>Vorgaben für das lokale Verbindungsprofil</summary><div class="grid"><label>WLAN-SSID<input id="ssid"></label><label>MQTT-Broker mit Port<input id="broker"></label><label>TLS<select id="tls"><option value="">Lokal festgelegt</option><option>user_ca.pem</option><option>ca.pem</option><option>off</option></select></label></div></details></section>
 <section><h2>Etagen und Räume</h2><div id="roomlist"></div><form id="roomForm"><div class="grid"><label>Etage<input id="floor" required placeholder="EG" list="floors"></label><datalist id="floors"></datalist><label>Raumname<input id="roomName" required placeholder="Küche"></label><label>HA-Bereichs-ID (optional)<input id="area" placeholder="kueche"></label></div><button id="saveRoom">Raum hinzufügen</button><button type="button" id="cancelRoom" hidden>Abbrechen</button></form></section>
 <section><h2>Geplante Geräte</h2><div id="positions"></div><details id="editor"><summary>Gerät planen oder bearbeiten</summary><form id="deviceForm"><div class="grid"><label>Gerätename<input id="deviceName" maxlength="64" required></label><label>Montageort<select id="room" required></select></label><label>Modell<select id="model"></select></label><label>Geräteart<select id="category"><option>Licht</option><option>Rollo</option><option>Sicherheit</option><option>Sonstige</option></select></label><label id="profileLabel">2PM-Betriebsart<select id="profile"><option value="switch">Zwei Schalter</option><option value="cover">Rollo</option></select></label><label id="initialLabel">Nach Stromausfall<select id="initial"><option value="off">Aus</option><option value="on">Ein</option><option value="restore_last">Letzter Zustand</option></select></label><label id="ledLabel">LED-Anzeige<select id="led"><option value="">Gerätewert behalten</option><option value="off">Aus</option><option value="power">Leistung</option><option value="switch">Schalterzustand</option></select></label><label id="expiryLabel">Meldefrist in Stunden<input id="expiry" type="number" min="24" max="168" value="72"></label></div><div id="channels"></div><label>Fester MQTT-Prefix (optional)<input id="topic" placeholder="Automatisch aus Standort und Name"></label><output id="preview"></output><button>In Entwurf übernehmen</button><button type="button" id="cancelDevice">Abbrechen</button></form></details></section>
-<section><h2>Gerätebestand</h2><div id="stock"></div></section><footer><button class="primary" id="publish">Hausplan freigeben</button><button id="reload">Stand neu laden</button></footer></main>
+<section><h2>Gerätebestand</h2><div id="stock"></div></section></div><footer><button class="primary" id="publish" disabled>Hausplan freigeben</button><button id="reload">Stand neu laden</button></footer></main>
 <script>
 const $=id=>document.getElementById(id);
 let plan, revision, stock, models, hashes, roomId='', position='', dirty=false, previewRun=0;
@@ -16,8 +16,7 @@ function notify(text){$('notice').textContent=text}
 async function api(action,body={}){const r=await fetch('api/house-'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Onboarding':'1'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
 function guard(fn){return async e=>{e?.preventDefault();try{await fn()}catch(err){notify(err.message)}}}
 function newUUID(){
- // Local HTTP (including HA Ingress) can lack randomUUID even in modern browsers.
- if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ // Generate UUIDv4 with getRandomValues, also available on local HTTP.
  const bytes=crypto.getRandomValues(new Uint8Array(16));
  bytes[6]=(bytes[6]&0x0f)|0x40;
  bytes[8]=(bytes[8]&0x3f)|0x80;
@@ -57,13 +56,21 @@ function render(){
  if(!Object.keys(stock).length)$('stock').textContent='Noch keine Geräte gemeldet.';
  $('revision').textContent=revision?'Freigegebener Stand '+revision.slice(0,8):'Erster Hausplan';
 }
-async function load(restore=false){const data=await api('load');({plan,revision,stock,models,hashes,scope}=data);
+let ready=false;
+async function load(restore=false){
+ ready=false;$('workspace').inert=true;$('publish').disabled=true;$('reload').disabled=true;
+ notify('Hausplan wird geladen …');
+ try{await readPlan(restore);ready=true;$('workspace').inert=false;$('publish').disabled=false}
+ catch(err){throw Error('Hausplan konnte nicht geladen werden. '+err.message)}
+ finally{$('reload').disabled=false}
+}
+async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope}=data);
  let restored=false;const saved=localStorage.getItem(draftKey());if(restore&&saved){const draft=JSON.parse(saved);if(draft.revision===revision){plan=draft.plan;restored=true}else{notify('Freigabe inzwischen geändert. Gespeicherter Entwurf benötigt Abgleich.');}}
- $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();edit();$('editor').open=false;if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!saved)notify('')}
+ $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();edit();$('editor').open=false;if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!restore||!saved)notify('')}
 $('roomForm').onsubmit=guard(async()=>{const key=roomId||'raum-'+newUUID();plan.rooms[key]={name:$('roomName').value.trim(),floor:$('floor').value.trim(),area:$('area').value.trim()};resetRoom();changed();render();deviceFields()});$('cancelRoom').onclick=resetRoom;
 $('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+newUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();await api('preview',{plan:draft});plan=draft;edit();$('editor').open=false;changed();render()});
 $('cancelDevice').onclick=()=>{edit();$('editor').open=false};$('deviceForm').oninput=preview;$('model').onchange=$('profile').onchange=()=>{deviceFields();preview()};$('room').onchange=()=>{for(const r of $('channels').querySelectorAll('select'))r.value=$('room').value;preview()};
 for(const k of ['site','ssid','broker','tls'])$(k).oninput=changed;
 $('publish').onclick=guard(async()=>{siteFields();await api('publish',{plan,revision});localStorage.removeItem(draftKey());await load();notify('Hausplan freigegeben.')});
-$('reload').onclick=guard(async()=>{if(!dirty||confirm('Lokale Änderungen verwerfen?')){localStorage.removeItem(draftKey());await load()}});window.onbeforeunload=e=>{if(dirty)e.preventDefault()};guard(()=>load(true))();
+$('reload').onclick=guard(async()=>{if(!ready)return load(true);if(!dirty||confirm('Lokale Änderungen verwerfen?')){localStorage.removeItem(draftKey());await load()}});window.onbeforeunload=e=>{if(dirty)e.preventDefault()};guard(()=>load(true))();
 </script></html>

@@ -66,7 +66,7 @@ def server():
                                      os.environ.get("HOUSE_BRANCH", "main"))
             yield
     async def page(request):
-        return web.FileResponse(Path(__file__).with_name("planner.html"))
+        return web.FileResponse(Path(__file__).with_name("planner.html"), headers={"Cache-Control": "no-store"})
     async def action(request):
         require_json = request.content_type == "application/json" and request.headers.get("X-Onboarding") == "1"
         if not require_json:
