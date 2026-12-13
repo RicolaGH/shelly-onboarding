@@ -1,6 +1,6 @@
-# SmartHomeMaster · Service-Zentrale 0.6.0
+# SmartHomeMaster · Service-Zentrale 0.7.0
 
-Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. Sie nutzt den Hausplan 0.6.0 und läuft unabhängig von Home Assistant. Für die Freigabe mobiler Plugs oder Displays ist die Bestätigung der HA-App 0.6.0 am Standort erforderlich.
+Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. Sie nutzt den Hausplan 0.7.0 und läuft unabhängig von Home Assistant. Für die Freigabe mobiler Plugs oder Displays ist die Bestätigung der HA-App 0.7.0 am Standort erforderlich.
 
 **Rechnerwechsel:** Vor dem ersten Start die Anleitung zur Wiederherstellung unten beachten.
 
@@ -12,9 +12,13 @@ Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. 
 4. Die [lokale Zentrale](http://127.0.0.1:8410/) öffnet sich im Browser. Das bisherige Masterpasswort einmal dort eingeben. Nur bei einer echten Ersteinrichtung **Neu einrichten** wählen, ein starkes Passwort mit mindestens 16 Zeichen festlegen, bestätigen und im Passwortmanager sichern. Eine Passwortzurücksetzung ist nicht möglich.
 5. Das Startfenster geöffnet lassen. Ein erneuter Start derselben lokalen Version öffnet die laufende Zentrale. Zum Beenden abmelden und im Startfenster Strg+C drücken.
 
-## Update von 0.5.1 oder 0.5.2
+## Technische Vorgaben ab 0.7.0
 
-Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Die HA-App ebenfalls auf 0.6.0 aktualisieren und **GitHub abgleichen** wählen. Details zur [Planung mobiler Plugs und Displays](../HAUSPLAN.md#mobile-plugs-und-displays).
+**Gerätestandards** öffnet die globalen Einstellungen. Über **Technische Vorgaben** an der Kundenkarte lassen sich einzelne Felder für diesen Kunden überschreiben. Beide Ebenen liegen im verschlüsselten Verzeichnis und werden mit dessen Sicherung abgeglichen. Die Versionsnummer zählt die Änderungen je Ebene. Bereits freigegebene Projekte behalten ihre Kopie. Bei abweichenden Versionsständen erscheint am Standort der Hinweis **Rollo-Vorgaben prüfen**. Im Hausplan die Änderungen vergleichen, in den Entwurf übernehmen und nach Prüfung je Haus freigeben. [Anleitung und Grenzen](../HAUSPLAN.md#rollo-vorgaben).
+
+## Update von 0.5.1, 0.5.2 oder 0.6.0
+
+Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Die HA-App ebenfalls auf 0.7.0 aktualisieren und **GitHub abgleichen** wählen. Details zur [Planung mobiler Plugs und Displays](../HAUSPLAN.md#mobile-plugs-und-displays).
 
 Falls unerwartet die Ersteinrichtung erscheint, **keine neue Datenbank anlegen**. Den im Startfenster angezeigten Pfad, Windows-Benutzer und ggf. `SHM_DATA` prüfen. Bei einem Rechnerwechsel die Wiederherstellung unten verwenden. Sie läuft weiterhin separat über `Wiederherstellen.cmd`.
 

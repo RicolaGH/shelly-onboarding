@@ -1,14 +1,26 @@
-# Hausplan einrichten · 0.6.0
+# Hausplan einrichten · 0.7.0
 
 Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
 
+## Rollo-Vorgaben
+
+Die neuen Felder gelten für Shelly 2PM Gen4 im Rollladenprofil. 0.7.0 plant und speichert Sollwerte. Geräteübertragung, Firmwareprüfung und Rücklesen folgen separat. Die bisherigen Geräteeinstellungen und der Einrichtungsstatus bleiben durch reine Änderungen dieser Vorgaben unverändert.
+
+1. Vor dem Update Entwürfe prüfen und sichern. Die HA-App am Standort auf 0.7.0 aktualisieren und **GitHub abgleichen** wählen. Das erweitert die Kompatibilitätsmeldung um Format 3. Zentrale ebenfalls aktualisieren.
+2. In der Zentrale **Gerätestandards** öffnen, gewünschte Felder festlegen und speichern. Bei Bedarf auf der Kundenkarte unter **Technische Vorgaben** abweichende Werte speichern. Neue Projekte in der Zentrale starten mit den aktuellen Vorgaben.
+3. Im bestehenden Hausplan **Rollo-Vorgaben** öffnen. Betroffene Geräte, Einzelvorgaben und Versionsstände vergleichen. **In Entwurf übernehmen** kopiert die Vorgaben für diesen Standort. Eine spätere Änderung in der Zentrale erfordert erneut eine bewusste Übernahme. Die HA-Ansicht nutzt nur die freigegebene Standortkopie.
+4. Über **… → Erweitert** am Rollo pro Feld wählen. **Erben** nutzt den Kundenwert und sonst den globalen Wert. **Gerätewert behalten** setzt eine übergeordnete Vorgabe aus. **Festlegen** speichert einen eigenen Wert, auch Aus oder eine zulässige Null. Ohne Vorgabe bleibt der Gerätewert erhalten. Zurück auf **Erben** entfernt die Ausnahme. Beim Duplizieren und in Serien bleiben Ausnahmen am ursprünglichen Gerät.
+5. Bei **Hausplan freigeben** die Änderungen pro Rollo prüfen und bestätigen. Der private Plan enthält die beiden Vorgabestände, die Ausnahmen und die berechneten Sollwerte. Es werden keine Kundendaten anderer Standorte eingebettet. Nach Formatwechsel nur kompatible Versionen verwenden.
+
+Die [Shelly Cover-Dokumentation](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Cover/) beschreibt getrennte maximale Öffnungs- und Schließzeiten, die Leistungsgrenze sowie Aktivierung, Richtung, Reaktion, Schwelle und Anlaufzeit der Hinderniserkennung. Die drei Zeitfelder akzeptieren 0,1 bis 300 Sekunden. Die tatsächliche Leistungsgrenze und Schwelle hängen von der Hardware ab. Wattwerte sind vorläufige Planwerte. Motor, Firmware und Kalibrierung müssen vor einer Anwendung vor Ort geprüft werden. Keine pauschalen Motorwerte voreingestellt.
+
 ## Mobile Plugs und Displays
 
-1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.6.0 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
-2. Zentrale 0.6.0 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
+1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.7.0 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
+2. Zentrale 0.7.0 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
 3. Über **+ Display** die gewünschte Anzahl eintragen. Drei neue Displays im leeren Displaybestand ergeben D01 bis D03. Modell und Montageort können offenbleiben. Unter **Montageort offen** lassen sich die Geräte später einzeln zuordnen. Dashboard-Pfad ohne Host, Token oder Abfrageparameter angeben. Funktionen sind Planungswünsche. Die Stückliste zählt jedes Display einmal. Es gibt keine automatische Bestellung oder Einrichtung.
 4. Die erste Übernahme eines mobilen Plugs oder Displays im Entwurf aktiviert Format 2. Die Freigabe prüft die gespeicherte Unterstützung am Standort. Bei fehlender Bestätigung den Entwurf im Tab offen lassen, die HA-App abgleichen und die Freigabe wiederholen. Keine ältere App mit einem bereits umgestellten Standort verwenden. Die Kompatibilitätsdatei bestätigt den letzten unterstützten Stand und erkennt keinen späteren Downgrade.
-5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.6.0 geplant. Der gezielte Abgleich der HA-Zuordnung folgt in 0.6.1. Die allgemeine Planaktualisierung ist dafür gesperrt.
+5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.7.0 geplant. Der gezielte Abgleich der HA-Zuordnung folgt separat. Die allgemeine Planaktualisierung ist dafür gesperrt.
 
 ## Standort verbinden
 

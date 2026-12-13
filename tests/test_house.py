@@ -348,3 +348,63 @@ class PlanningV2(unittest.IsolatedAsyncioTestCase):
         self.devices.update(rollers)
         house.validate(self.plan)
         self.assertEqual(expected,[house.digest(house.snapshot(self.plan,k)) for k in rollers])
+
+
+class RollerSettings(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        import cover_plan
+        self.module=cover_plan
+        self.repo=FakeRepo()
+        self.plan=deepcopy(SITE)
+        self.plan.update(schema=3,numbers={},coverBase=cover_plan.current({},"x"))
+        for i in range(11):
+            self.plan["devices"][str(i)]=dict(family="shelly2pmg4",profile="cover",
+                                               category="Rollo",room="k",name=f"Rollo_{i}")
+        self.base=self.plan["coverBase"]
+        self.base["global"].update(version=1,fields={"maxtime_open":45,"power_limit":100,
+                                                "obstruction_detection.enable":True})
+
+    def test_inheritance_and_no_hardware_changes(self):
+        key="10"
+        before=house.digest(house.snapshot(self.plan,key))
+        d=self.plan["devices"][key]
+        d["coverOverrides"]={"maxtime_open":42,"power_limit":None,"obstruction_detection.enable":False}
+        self.base["customer"].update(version=1,fields={"maxtime_open":40,"obstruction_detection.power_thr":0})
+        values=self.module.resolve(house.validate(self.plan))
+        self.assertEqual(sum(v["maxtime_open"]==40 for v in values.values()),10)
+        self.assertIs(values[key]["obstruction_detection.enable"],False)
+        self.assertIsNone(values[key]["power_limit"])
+        self.assertEqual(values[key]["obstruction_detection.power_thr"],0)
+        self.assertEqual(values[key]["maxtime_open"],42)
+        self.assertEqual(before,house.digest(house.snapshot(self.plan,key)))
+        del d["coverOverrides"]
+        self.assertEqual(sum(v["maxtime_open"]==40 for v in self.module.resolve(self.plan).values()),11)
+
+    def test_invalid_inputs(self):
+        for fields in ({"maxtime_open":0},{"maxtime_close":301},{"power_limit":-1},{"power_limit":True},
+                       {"obstruction_detection.enable":1},{"obstruction_detection.direction":"up"},
+                       {"obstruction_detection.action":"run"},{"obstruction_detection.holdoff":float("nan")},
+                       {"rpc":"dropped"}):
+            with self.assertRaises(ValueError):
+                self.module.validate_fields(fields)
+        self.plan["devices"]["fenster"]["coverOverrides"]={"maxtime_open":5}
+        with self.assertRaises(ValueError):
+            house.validate(self.plan)
+
+    async def test_release_and_compatibility(self):
+        self.repo.files[house.COMPAT]=({"schemas":[1,2]},"old")
+        with self.assertRaisesRegex(ValueError,"HA-App"):
+            await planner_action(self.repo,"publish",dict(plan=self.plan,revision="r1"))
+        with patch("housesync.repository",return_value=self.repo):
+            await housesync.announce(None)
+        await planner_action(self.repo,"publish",dict(plan=self.plan,revision="r1"))
+        stored,_=self.repo.files[house.PLAN]
+        house.validate(stored)
+        self.assertEqual(len(stored["coverValues"]),11)
+        self.base["global"]["fields"]["maxtime_open"]=60
+        self.assertEqual(stored["coverValues"]["0"]["maxtime_open"],45)
+        loaded=await planner_action(self.repo,"load",{})
+        self.assertNotIn("coverValues",loaded["plan"])
+        stored["coverValues"]["0"]["maxtime_open"]=2
+        with self.assertRaises(ValueError):
+            house.validate(stored)

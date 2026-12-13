@@ -30,7 +30,7 @@ dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b
 footer{padding:24px 0;color:#516c66;font-size:13px}
 @media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.6.0</small><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.7.0</small><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <section class="panel" id="startChoice" hidden style="margin:10vh auto;max-width:510px">
 <h1>Willkommen</h1>
@@ -45,7 +45,7 @@ footer{padding:24px 0;color:#516c66;font-size:13px}
 <button class="primary">Anmelden</button><output class="error" role="status"></output>
 </form>
 <section id="dashboard" hidden>
-<div class="row"><div><h1>Kunden &amp; Standorte</h1><p class="sub" id="count"></p></div><button class="primary" id="add">+ Kunde anlegen</button></div>
+<div class="row"><div><h1>Kunden &amp; Standorte</h1><p class="sub" id="count"></p></div><button id="standards">Gerätestandards</button><button class="primary" id="add">+ Kunde anlegen</button></div>
 <section class="panel" aria-label="Kundendaten sichern">
 <div class="actions"><strong>Kundenverzeichnis</strong><span id="syncState" role="status" class="tag">Wird geprüft …</span></div>
 <p class="sub" style="margin:8px 0 14px" id="syncDetails"></p>
@@ -83,6 +83,7 @@ footer{padding:24px 0;color:#516c66;font-size:13px}
 <small id="tokenHelp"></small>
 <output class="error"></output><div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Prüfen und speichern</button></div>
 </form></dialog>
+<!--cover-editor-->
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -113,6 +114,17 @@ function edit(form,values,save){
  $('syncFeedback').textContent='';
  submit(form,async v=>{await save({...v,version});dialog.close();await refresh()});dialog.showModal()
 }
+function standards(customer=''){
+ const version=data.sync.version,profiles=data.profiles,level=customer?'customer':'global';
+ const title=customer?'Technische Vorgaben · '+data.customers[customer].name:'Globale Gerätestandards';
+ const current=profiles[customer||'global']||{fields:{},version:0};
+ CoverEditor.open(data.coverFields,title+' · V'+current.version,current.fields,
+   customer?{global:profiles.global||{fields:{}},customer:{fields:{}}}:null,level,async fields=>{
+    await api('/api/standards',{customer,fields,version});await refresh();
+    $('syncFeedback').className='sub';$('syncFeedback').textContent='Lokal gespeichert. Im Hausplan „Rollo-Vorgaben“ öffnen und Änderungen prüfen.'
+   })
+}
+$('standards').onclick=()=>standards();
 function customer(id){
  edit($('customerForm'),data.customers[id]||{},v=>api('/api/customer',{...v,id}))
 }
@@ -129,6 +141,10 @@ function showStats(el,info){
  el.replaceChildren();
  if(!info){el.textContent='Stand offen';return}
  if(info.error){el.append(element('small',info.error,'error'));return}
+ const client=data.sites[el.id.slice(7)]?.customer;
+ if(info.rollers&&['global',client].some((k,i)=>(data.profiles[k]?.version||0)!==info.coverVersions[i])){
+  el.append(element('small','Rollo-Vorgaben prüfen','tag warn'))
+ }
  el.append(element('span',info.status,'tag'+(['Abweichung','Planänderung offen'].includes(info.status)?' warn':'')),
  element('small',info.done+' von '+info.planned+' eingerichtet'+(info.revision?' · '+info.revision:'')))
 }
@@ -184,7 +200,7 @@ function render(){
   if(![c.name,c.number,c.contact,...sites.map(([,s])=>s.name)].join(' ').toLowerCase().includes(q))continue;
   const card=element('article',''),row=element('div','','row'),title=element('div',''),actions=element('div','','actions');
   title.append(element('h2',c.name),element('small',c.number+(c.contact==='–'?'':' · '+c.contact)));
-  actions.append(button('Bearbeiten',()=>customer(id)),button('+ Standort',()=>site(id)));
+  actions.append(button('Bearbeiten',()=>customer(id)),button('Technische Vorgaben',()=>standards(id)),button('+ Standort',()=>site(id)));
   row.append(title,actions);card.append(row);
   if(!sites.length)card.append(element('small','Noch kein Standort verbunden.'));
   for(const [key,s] of sites){

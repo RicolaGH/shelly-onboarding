@@ -9,6 +9,7 @@ import ssl
 from time import time
 from urllib.parse import quote, urlsplit
 
+import cover_plan
 import aiohttp
 from aiohttp import web
 from logic import discovery, extend, local_ip, plan_fields, device_mac, device_family, device_channels, radio
@@ -882,7 +883,7 @@ def create_app(controller):
             await controller.http.close()
     app.cleanup_ctx.append(ctx)
     async def planner(request):
-        return web.FileResponse(Path(__file__).with_name("planner.html"), headers={"Cache-Control": "no-store"})
+        return web.Response(text=cover_plan.page(Path(__file__).with_name("planner.html")), content_type="text/html", headers={"Cache-Control": "no-store"})
     app.router.add_get("/planner", planner)
     app.router.add_get("/",page)
     app.router.add_post("/api/{action}",api)

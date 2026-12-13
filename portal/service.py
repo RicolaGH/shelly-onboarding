@@ -1,4 +1,4 @@
-"""SmartHomeMaster 0.6.0. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.7.0. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
 import http.client
@@ -23,6 +23,7 @@ HA = ROOT.parent / "shelly_onboarding"
 sys.path.insert(0, str(HA))
 from house import Repository, require, validate, label
 from planner import planner_action
+import cover_plan
 from registry_store import Directory, clean
 from registry_sync import GitHubRegistry, Sync, credentials, restore, separate
 
@@ -85,7 +86,10 @@ def summary(state):
     status = ("Abweichung" if diff else "Planänderung offen" if pending else
               "Eingerichtet" if devices and done == len(devices) else
               "Inbetriebnahme" if bound else "Planung" if state["revision"] else "Ohne Freigabe")
-    return dict(planned=len(devices), done=done, status=status, revision=state["revision"][:8])
+    base = state["plan"].get("coverBase", {})
+    return dict(planned=len(devices), done=done, status=status, revision=state["revision"][:8],
+                rollers=sum(cover_plan.pilot(d) for d in devices.values()),
+                coverVersions=[base.get(k, {}).get("version", 0) for k in ("global", "customer")])
 
 
 def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegistry):
@@ -263,15 +267,15 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         return response
 
     async def home(request):
-        page = (ROOT / "dashboard.html").read_text(encoding="utf-8")
+        page = cover_plan.page(ROOT / "dashboard.html")
         if request.path == "/login" and path is not None and not path.exists():
             page = page.replace('data-mode="login"', 'data-mode="restore"' if secure else 'data-mode="setup"')
-        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.6.0"})
+        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.7.0"})
 
     async def listing(request):
         authorize(request[PRINCIPAL], "directory")
         data = directory.read()
-        return web.json_response(dict(sync=sync.status(), customers=data["customers"], sites={
+        return web.json_response(dict(coverFields=cover_plan.FIELDS, profiles=data.get("coverProfiles", {}), sync=sync.status(), customers=data["customers"], sites={
             k:{f:v[f] for f in ("name","customer","repo","branch")} for k,v in data["sites"].items()}))
 
     async def save_customer(request):
@@ -316,6 +320,15 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         return dict(templates=directory.read().get("templates", {}),
                     templateVersion=state["version"], templatePending=bool(state["dirty"] or state["error"]))
 
+    async def standards(request):
+        authorize(request[PRINCIPAL], "manage")
+        body = request[BODY]
+        async with sync_lock:
+            require(body.get("version") == sync.status()["version"], "Verzeichnis geändert. Bitte neu laden.")
+            directory.update(lambda data: cover_plan.save(data, body["customer"], body["fields"]))
+            await reconcile()
+            return web.json_response(sync.status())
+
     async def template(request):
         authorize(request[PRINCIPAL], "manage")
         async with sync_lock:
@@ -337,9 +350,9 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             customer = data["customers"][item["customer"]]
             caption = html.escape(" · ".join([customer["number"], customer["name"], item["name"]]))
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
-            page = (HA / "planner.html").read_text(encoding="utf-8")
+            page = cover_plan.page(HA / "planner.html")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.6.0", "Zentrale 0.6.0 · Hausplan 0.6.0")
+            page = page.replace("Version 0.7.0", "Zentrale 0.7.0 · Hausplan 0.7.0")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -357,6 +370,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         if action == "load":
             result["scope"] = key
             result.update(template_info())
+            result["centralBase"] = cover_plan.current(data, item["customer"])
         return web.json_response(result)
 
     app.router.add_get("/login", home)
@@ -365,6 +379,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
     app.router.add_get("/", home)
     app.router.add_post("/api/list", listing)
     app.router.add_post("/api/template", template)
+    app.router.add_post("/api/standards", standards)
     app.router.add_post("/api/connect", sync_action)
     app.router.add_post("/api/sync", sync_action)
     app.router.add_post("/api/backup", backup)
@@ -403,7 +418,7 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.6.0 ·", file)
+    print("SmartHomeMaster 0.7.0 ·", file)
     if sys.argv[1:] == ["--restore"]:
         asyncio.run(recover(file))
         return
@@ -435,7 +450,7 @@ def running_local():
     try:
         conn.request("GET", "/login")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.6.0"
+        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.7.0"
     except (OSError, http.client.HTTPException):
         return False
     finally:

@@ -1,0 +1,91 @@
+<style>
+#coverEdit,#coverReview{width:min(820px,96vw);max-height:91vh;padding:1.35rem;color:#163936;background:white;border:1px solid #bdd1cb;border-radius:16px}
+#coverEdit::backdrop,#coverReview::backdrop{background:#123b3b70}
+#coverRows>div{display:grid;grid-template-columns:1.35fr 1.1fr 1fr;gap:.55rem;align-items:center;padding:.65rem 0;border-top:1px solid #deebe6}
+#coverRows small{display:block;color:#42675e;font-weight:400}
+#coverRows input,#coverRows select{width:100%;margin:0;min-width:0}
+#coverEdit footer,#coverReview footer{position:sticky;bottom:0;background:white;display:flex;gap:.6rem;padding:.7rem 0;flex-wrap:wrap}
+#coverWarning,#coverError{color:#874411;display:block}
+@media(max-width:600px){#coverRows>div{grid-template-columns:1fr 1fr}#coverRows label{grid-column:1/-1}}
+</style>
+<dialog id="coverEdit"><form id="coverForm">
+<h2 id="coverTitle"></h2>
+<p class="sub">Shelly 2PM Gen4 · Rollo · Nur Planung</p>
+<p id="coverHelp"></p>
+<div id="coverRows"></div>
+<p id="coverWarning"></p>
+<small>Motor, Wattgrenzen und Firmware vor Ort prüfen. Nach Kalibrierung die Erkennungsschwelle erneut kontrollieren. Es werden keine Geräte angesteuert.</small>
+<output id="coverError" role="alert"></output>
+<footer><button id="coverSave" class="primary">Speichern</button><button type="button" id="coverCancel">Abbrechen</button></footer>
+</form></dialog>
+<script>
+const CoverEditor=(()=>{
+ const el=id=>document.getElementById(id);
+ function display(spec,value){
+  if(value==null)return 'Gerätewert behalten';
+  if(Array.isArray(spec))return spec.find(([v])=>v===value)?.[1]||'?';
+  return value.toLocaleString('de-DE',{maximumFractionDigits:10})+' '+spec
+ }
+ function source(base,d,key){
+  for(const [fields,name] of [[d?.coverOverrides,'Gerät'],[base?.customer.fields,'Kunde'],[base?.global.fields,'Global']]){
+   if(fields&&Object.hasOwn(fields,key))return [fields[key],name]
+  }
+  return [null,'Ohne Vorgabe']
+ }
+ function open(fields,title,values,base,level,save){
+  const form=el('coverForm'),rows=el('coverRows'),dialog=el('coverEdit');
+  el('coverTitle').textContent=title;el('coverError').textContent='';rows.replaceChildren();
+  el('coverHelp').textContent=level==='device'?'Erben übernimmt den Standortstandard. Gerätewert behalten setzt die Vorgabe für dieses Rollo aus.':'Bestehende Hauspläne bleiben bis zur Übernahme und Freigabe je Standort unverändert.';
+  el('coverSave').textContent=level==='device'?'In Entwurf übernehmen':'Vorgaben speichern';
+  const readers={};
+  function update(){
+   const effective={};for(const [key,read] of Object.entries(readers))effective[key]=read(true);
+   const get=k=>effective['obstruction_detection.'+k],warnings=[];
+   if(get('enable')===false)warnings.push('Erkennung aus. Ihre Detailwerte bleiben als Planung gespeichert.');
+   if(get('enable')!==false){
+    if(get('power_thr')!=null&&effective.power_limit!=null&&get('power_thr')>=effective.power_limit)warnings.push('Schwelle liegt an oder über der Leistungsgrenze. Beide Werte prüfen.');
+    for(const dir of ['open','close'])if((!get('direction')||['both',dir].includes(get('direction')))&&get('holdoff')>=effective['maxtime_'+dir]&&effective['maxtime_'+dir]!=null)warnings.push('Anlaufzeit erreicht die maximale Fahrtzeit. Bitte prüfen.')
+   }
+   el('coverWarning').textContent=[...new Set(warnings)].join(' ')
+  }
+  for(const [key,[name,spec]] of Object.entries(fields)){
+   const row=document.createElement('div'),label=document.createElement('label'),hint=document.createElement('small');
+   const mode=document.createElement('select'),choice=Array.isArray(spec),input=document.createElement(choice?'select':'input');
+   label.textContent=name+(choice?'':' ('+spec+')');label.append(hint);
+   mode.id='mode-'+key;label.htmlFor=mode.id;input.setAttribute('aria-label',name);
+   mode.append(new Option(level==='global'?'Keine Vorgabe':'Erben','inherit'));
+   if(level!=='global')mode.append(new Option('Gerätewert behalten','keep'));
+   mode.append(new Option('Festlegen','set'));
+   const own=values[key], [parent,origin]=source(base,null,key);
+   mode.value=own===undefined?'inherit':own===null?'keep':'set';
+   if(choice){
+    input.append(new Option('Bitte wählen',''),...spec.map(([v,t])=>new Option(t,JSON.stringify(v))));
+    input.value=own==null?'':JSON.stringify(own)
+   }else{
+    input.type='number';input.min=spec==='s'?'0.1':'0';input.step='any';
+    if(spec==='s')input.max='300';
+    input.value=own??''
+   }
+   readers[key]=preview=>{
+    input.hidden=input.disabled=mode.value!=='set';input.required=!input.disabled;
+    const value=mode.value==='inherit'?(preview?parent:undefined):mode.value==='keep'?null:
+      input.value===''?undefined:choice?JSON.parse(input.value):Number(input.value);
+    const inherited=mode.value==='inherit';
+    hint.textContent=inherited?origin+' · '+display(spec,parent):'Hier festgelegt · '+(value===undefined?'Wert fehlt':display(spec,value));
+    return value
+   };
+   mode.onchange=input.oninput=update;row.append(label,mode,input);rows.append(row)
+  }
+  update();el('coverCancel').onclick=()=>dialog.close();
+  form.onsubmit=async event=>{
+   event.preventDefault();el('coverSave').disabled=true;
+   try{
+    const out={};for(const [key,read] of Object.entries(readers)){const value=read(false);if(value!==undefined)out[key]=value}
+    await save(out);dialog.close()
+   }catch(error){el('coverError').textContent=error.message}finally{el('coverSave').disabled=false}
+  };
+  dialog.showModal();dialog.scrollTop=0
+ }
+ return {open,source,display}
+})();
+</script>

@@ -6,6 +6,7 @@ from catalog import CATALOG, DISPLAYS
 from house import COMPAT, validate_transition
 import os
 from pathlib import Path
+import cover_plan
 import aiohttp
 from aiohttp import web
 from house import EMPTY, MODELS, PLAN, STOCK, Repository, effective, require, validate, snapshot, digest
@@ -37,8 +38,9 @@ async def planner_action(repo, action, data):
         plan, revision = await repo.read(PLAN, EMPTY)
         if revision:
             validate(plan)
+            plan.pop("coverValues", None)
         stock, _ = await repo.read(STOCK, {})
-        return dict(plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
+        return dict(coverFields=cover_plan.FIELDS, plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
                     hashes={k: digest(snapshot(plan, k)) for k,d in plan["devices"].items() if d["family"] not in DISPLAYS})
     plan = data["plan"]
     if action == "preview" and data.get("functional"):
@@ -55,9 +57,12 @@ async def planner_action(repo, action, data):
         old, base = await repo.read(PLAN, EMPTY)
         require(base == data["revision"], "Hausplan wurde geändert. Bitte neu laden.")
         validate_transition(old, plan)
-        if plan["schema"] == 2:
+        if plan["schema"] == 3:
+            plan = deepcopy(plan)
+            plan["coverValues"] = cover_plan.resolve(plan)
+        if plan["schema"] >= 2:
             support, _ = await repo.read(COMPAT, {})
-            require(2 in support.get("schemas", []), "Freigabe wartet auf HA-App 0.6.0. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
+            require(plan["schema"] in support.get("schemas", []), "Freigabe wartet auf HA-App 0.7.0. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
         stock, _ = await repo.read(STOCK, {})
         for mac, item in stock.items():
             key = item.get("position")
@@ -101,7 +106,7 @@ def server():
                                      os.environ.get("HOUSE_BRANCH", "main"))
             yield
     async def page(request):
-        return web.FileResponse(Path(__file__).with_name("planner.html"), headers={"Cache-Control": "no-store"})
+        return web.Response(text=cover_plan.page(Path(__file__).with_name("planner.html")), content_type="text/html", headers={"Cache-Control": "no-store"})
     async def action(request):
         require_json = request.content_type == "application/json" and request.headers.get("X-Onboarding") == "1"
         if not require_json:

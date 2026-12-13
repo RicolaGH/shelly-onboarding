@@ -139,3 +139,23 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         result = await self.post("/api/template",dict(name="Standard",remove=True,version=other["templateVersion"]))
         self.assertEqual(result["templates"],{})
         self.assertFalse(Fake.store)
+
+    async def test_standards_scoped_versioned_and_private(self):
+        await self.login()
+        a,config=await self.add("A","test/a")
+        b,_=await self.add("B","test/b")
+        state=await self.post("/api/list")
+        g=dict(customer="",fields={"maxtime_open":45},version=state["sync"]["version"])
+        saved=await self.post("/api/standards",g)
+        await self.post("/api/standards",g,400)
+        local=dict(customer=config["customer"],fields={"maxtime_open":None,"power_limit":0},
+                   version=saved["version"])
+        await self.post("/api/standards",dict(local,customer="missing"),400)
+        await self.post("/api/standards",local)
+        own=(await self.post(a+"api/house-load"))["centralBase"]
+        other=(await self.post(b+"api/house-load"))["centralBase"]
+        self.assertEqual(own["global"],other["global"])
+        self.assertEqual(own["customer"]["fields"],local["fields"])
+        self.assertEqual(other["customer"]["version"],0)
+        self.assertNotIn(b"maxtime_open",self.path.read_bytes())
+        self.assertFalse(Fake.store)

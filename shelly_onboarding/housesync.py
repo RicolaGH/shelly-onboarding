@@ -96,10 +96,10 @@ async def announce(controller):
     repo = repository(controller)
     await repo.check()
     info, rev = await repo.read(COMPAT, {})
-    if not rev:
-        await repo.write(COMPAT, {"schemas": [1, 2], "app": "0.6.0"}, "", "Hausplanformat 2 unterstützen")
+    if not rev or info.get("schemas") == [1, 2]:
+        await repo.write(COMPAT, {"schemas": [1, 2, 3], "app": "0.7.0"}, rev, "Hausplanformat 3 unterstützen")
     else:
-        require(2 in info.get("schemas", []), "Kompatibilitätsdatei prüfen.")
+        require(3 in info.get("schemas", []), "Kompatibilitätsdatei prüfen.")
 
 
 async def worker(controller):

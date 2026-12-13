@@ -42,11 +42,11 @@ td:last-child,th:last-child{text-align:right}progress{accent-color:#08675e;width
 #displayForm h3{margin:1.2rem 0 .4rem;font-size:1rem}
 #displayResult{color:#874411;margin:.7rem 0}
 #targetRooms .tools{padding:.35rem .7rem;border-radius:.5rem;background:#eef6f3}
-</style><main><header><div><h1>Hausplan</h1><small>Version 0.6.0</small><p id="revision"></p></div><div id="metrics"></div></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
+</style><main><header><div><h1>Hausplan</h1><small>Version 0.7.0</small><p id="revision"></p></div><div id="metrics"></div></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
 <section><h2>Standort</h2><label>Name des Standorts<input id="site" maxlength="64"></label><details><summary>Vorgaben für das lokale Verbindungsprofil</summary><div class="grid"><label>WLAN-SSID<input id="ssid"></label><label>MQTT-Broker mit Port<input id="broker"></label><label>TLS<select id="tls"><option value="">Lokal festgelegt</option><option>user_ca.pem</option><option>ca.pem</option><option>off</option></select></label></div></details></section>
 <section>
 <div class="line"><nav id="buttons" aria-label="Ansicht"><button id="treeTab">Räume</button><button id="listTab">Geräte</button><button id="bomTab">Stückliste</button></nav>
-<div class="tools"><button id="rename">Namen &amp; MQTT</button><button id="newRoom">+ Raum</button><button id="newDisplay">+ Display</button><button id="newDevice" class="primary">+ Gerät</button></div></div>
+<div class="tools"><button id="reviewCover">Rollo-Vorgaben</button><button id="rename">Namen &amp; MQTT</button><button id="newRoom">+ Raum</button><button id="newDisplay">+ Display</button><button id="newDevice" class="primary">+ Gerät</button></div></div>
 <div class="tools" id="templateTools"><select aria-label="Vorlage" id="templateList"></select><button id="applyTemplate">Vorlage nutzen</button><button id="batchTemplate">Serie planen</button><button id="removeTemplate" class="danger" hidden>Vorlage löschen</button></div>
 <div class="tools" id="filters"><select id="typeFilter" aria-label="Modell"></select><select id="statusFilter" aria-label="Status"><option value="">Alle Status</option><option>Geplant</option><option>Eingerichtet</option><option>Geprüft</option><option>Abweichung</option><option value="open">Weitere offene Aufgaben</option></select></div><div id="roomlist"></div><div id="positions" hidden></div><div id="bom" hidden></div>
 <details id="roomEditor"><summary>Raum hinzufügen oder bearbeiten</summary>
@@ -72,6 +72,11 @@ td:last-child,th:last-child{text-align:right}progress{accent-color:#08675e;width
 <div id="batchRooms"></div><strong id="batchCount"></strong><button id="markAutomatic" hidden>Alle ohne festen Prefix markieren</button><div id="names"></div><output id="batchResult" role="status"></output>
 <div class="tools"><button id="checkBatch">Vorschau prüfen</button><button class="primary" id="takeBatch" disabled>In Entwurf übernehmen</button><button id="closeBatch">Abbrechen</button></div></dialog>
 
+<!--cover-editor-->
+<dialog id="coverReview"><h2 id="reviewTitle"></h2><p id="reviewCount"></p>
+<p class="sub">Nur der Plan ändert sich. Firmware, Motorgrenzen und Erkennungsschwelle vor Ort prüfen. Gerätewerte werden nicht übertragen.</p>
+<div id="coverChanges"></div><output id="reviewError" role="alert"></output>
+<footer><button id="reviewApply" class="primary"></button><button id="reviewCancel">Schließen</button></footer></dialog>
 <script>
 const $=id=>document.getElementById(id);
 let plan, revision, stock, models, hashes, roomId='', position='', dirty=false, previewRun=0;
@@ -100,7 +105,7 @@ function isDisplay(family){return catalog[family]?.features.includes('display')}
 function allocate(draft,device){
  if(device.code||(!device.mobile&&!isDisplay(device.family)))return;
  const kind=device.mobile?'P':'D';
- draft.schema=2;draft.numbers??={};
+ draft.schema=Math.max(2,draft.schema);draft.numbers??={};
  const n=(draft.numbers[kind]||0)+1;
  draft.numbers[kind]=n;device.code=kind+String(n).padStart(kind==='P'?3:2,'0')
 }
@@ -192,6 +197,7 @@ function candidate(){const family=$('model').value;const d={family,name:$('devic
  if(!$('initialLabel').hidden)d.initial_state=$('initial').value;if(catalog[family].features.includes('cover'))d.profile=$('profile').value;
  if(!$('ledLabel').hidden&&$('led').value)d.led=$('led').value;if(!$('expiryLabel').hidden)d.smoke_expiry=Number($('expiry').value);
  const previous=plan.devices[position];
+ if(roller(d)&&previous?.coverOverrides)d.coverOverrides=previous.coverOverrides;
  if(!previous||previous.full_floor)d.full_floor=true;
  const rows=channelValues();
  while(rows.length&&!rows.at(-1).name&&rows.at(-1).room===d.room)rows.pop();
@@ -476,6 +482,72 @@ function menu(actions){
  actions.onclick=()=>{m.open=false};m.append(handle,actions);return m
 }
 $('typeFilter').onchange=$('statusFilter').onchange=()=>render();
+let coverFields={},centralBase=null;
+function roller(d){return d?.family==='shelly2pmg4'&&d.profile==='cover'}
+function emptyBase(){return {global:{version:0,fields:{}},customer:{version:0,fields:{}}}}
+function setBase(draft,base){
+ draft.schema=3;draft.numbers??={};draft.coverBase=structuredClone(base)
+}
+function versions(base){return 'Global V'+(base?.global.version||0)+' · Kunde V'+(base?.customer.version||0)}
+function editRoller(key){
+ const d=plan.devices[key];
+ CoverEditor.open(coverFields,d.name+' · Erweitert',d.coverOverrides||{},plan.coverBase,'device',async fields=>{
+  const draft=structuredClone(plan);
+  if(Object.keys(fields).length){
+   if(!draft.coverBase)setBase(draft,emptyBase());
+   draft.devices[key].coverOverrides=fields
+  }else delete draft.devices[key].coverOverrides;
+  siteFields();draft.site=plan.site;await api('preview',{plan:draft});plan=draft;changed();render()
+ })
+}
+function showReview(before,after,title,button,apply){
+ const list=$('coverChanges');list.replaceChildren();
+ const rows=Object.entries(after.devices).filter(([,d])=>roller(d));
+ let affected=0;
+ for(const [key,d] of rows){
+  const old=before.devices[key],parts=[],exceptions=[];
+  for(const [field,[label,spec]] of Object.entries(coverFields)){
+   const [a,from]=CoverEditor.source(before.coverBase,old,field);
+   const [b,to]=CoverEditor.source(after.coverBase,d,field);
+   const first=roller(old)?a:null;
+   if(first!==b)parts.push(label+' · '+CoverEditor.display(spec,first)+' → '+CoverEditor.display(spec,b)+' ('+to+')');
+   else if(to!=='Ohne Vorgabe'||from!==to)exceptions.push(label+' · '+CoverEditor.display(spec,b)+' ('+to+')')
+  }
+  if(parts.length)affected++;
+  const line=node('article','');
+  line.append(node('strong',d.name+' · '+(parts.length?'Änderung':'unverändert')));
+  for(const text of [...parts,...exceptions])line.append(node('small',text));
+  if(!parts.length&&!exceptions.length)line.append(node('small','Keine geänderten Sollwerte'));
+  list.append(line)
+ }
+ $('reviewTitle').textContent=title;
+ $('reviewCount').textContent=versions(before.coverBase)+' → '+versions(after.coverBase)+' · '+affected+' von '+rows.length+' Rollos mit geänderten Sollwerten';
+ const go=$('reviewApply');go.hidden=!apply;go.textContent=button;go.disabled=false;
+ $('reviewError').textContent='';
+ go.onclick=async()=>{
+  go.disabled=true;
+  try{await apply();$('coverReview').close()}catch(err){$('reviewError').textContent=err.message}finally{go.disabled=false}
+ };
+ $('coverReview').showModal();$('coverReview').scrollTop=0
+}
+$('reviewCancel').onclick=()=>$('coverReview').close();
+$('reviewCover').onclick=guard(async()=>{
+ siteFields();
+ if(centralBase){
+  const fresh=await api('load');
+  if(fresh.revision!==revision)throw Error('Hausplan wurde zwischenzeitlich geändert. Entwurf vor dem Neuladen prüfen.');
+  centralBase=fresh.centralBase
+ }
+ const next=structuredClone(plan);
+ if(centralBase)setBase(next,centralBase);
+ const changedBase=centralBase&&versions(centralBase)!==versions(plan.coverBase);
+ showReview(plan,next,changedBase?'Zentrale Vorgaben prüfen':'Rollo-Vorgaben im Hausplan','In Entwurf übernehmen',changedBase?async()=>{
+  await api('preview',{plan:next});plan=next;changed();render()
+ }:null)
+});
+async function publishPlan(){
+ await api('publish',{plan,revision});localStorage.removeItem(draftKey());await load();notify('Hausplan freigegeben.')
+}
 function deviceRow([id,d],tree=false){
  const article=node('article',''),state=stateOf(id,d),pill=node('span',state);
  pill.className='pill'+(['Abweichung','Planänderung offen'].includes(state)?' alert':'');
@@ -488,6 +560,11 @@ function deviceRow([id,d],tree=false){
   return article
  }
  const actions=group('tools',btn('Bearbeiten',()=>openEditor(id,d)),btn('Duplizieren',()=>duplicate(d)),btn('Serie',()=>startSeries(d)));
+ if(roller(d)){
+  actions.append(btn('Erweitert',()=>editRoller(id)));
+  const n=Object.keys(d.coverOverrides||{}).length;
+  if(n)title.append(node('small',n+' Einzelvorgabe'+(n>1?'n':'')))
+ }
  if(!bound(id)){const del=btn('Löschen',()=>removeDevice(id));del.className='danger';actions.append(del)}
  article.append(group('line',title,menu(actions)),node('small',models[d.family]+' · '+d.category+(tree?'':' · '+roomText(d.room))));
  if(d.mobile)article.append(node('small','shellies/Mobil/Plug/'+d.code));
@@ -567,9 +644,10 @@ async function load(restore=false){
  catch(err){throw Error('Hausplan konnte nicht geladen werden. '+err.message)}
  finally{$('reload').disabled=false}
 }
-async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope,catalog}=data);released=structuredClone(plan);updatePresets(data);
+async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope,catalog}=data);released=structuredClone(plan);coverFields=data.coverFields;centralBase=data.centralBase||null;updatePresets(data);
  $('typeFilter').replaceChildren(new Option('Alle Modelle',''),...Object.entries(models).map(([id,m])=>new Option(m,id)));
  let restored=false;const saved=localStorage.getItem(draftKey());if(restore&&saved){const draft=JSON.parse(saved);if(draft.revision===revision){plan=draft.plan;restored=true}else{notify('Freigabe inzwischen geändert. Gespeicherter Entwurf benötigt Abgleich.');}}
+ if(!restored&&!revision&&centralBase&&Object.values(centralBase).some(v=>Object.keys(v.fields).length))setBase(plan,centralBase);
  $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).filter(([k])=>!isDisplay(k)).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();editClosed();if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!restore||!saved)notify('')}
 $('roomForm').onsubmit=guard(async()=>{const key=roomId||'raum-'+newUUID();plan.rooms[key]={name:$('roomName').value.trim(),floor:$('floor').value.trim(),area:$('area').value.trim()};resetRoom();changed();render();deviceFields(channelValues());preview()});$('cancelRoom').onclick=resetRoom;
 $('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+newUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();
@@ -587,6 +665,10 @@ $('room').onchange=()=>{
  suggestName();preview()
 };
 for(const k of ['site','ssid','broker','tls'])$(k).oninput=()=>{changed();if(k!=='site')render()};
-$('publish').onclick=guard(async()=>{siteFields();await api('publish',{plan,revision});localStorage.removeItem(draftKey());await load();notify('Hausplan freigegeben.')});
+$('publish').onclick=guard(async()=>{
+ siteFields();
+ if(plan.coverBase)return showReview(released,plan,'Freigabe prüfen','Hausplan freigeben',publishPlan);
+ await publishPlan()
+});
 $('reload').onclick=guard(async()=>{if(!ready)return load(true);if(!dirty||confirm('Lokale Änderungen verwerfen?')){localStorage.removeItem(draftKey());await load()}});window.onbeforeunload=e=>{if(dirty)e.preventDefault()};guard(()=>load(true))();
 </script></html>
