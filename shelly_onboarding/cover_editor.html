@@ -10,11 +10,11 @@
 </style>
 <dialog id="coverEdit"><form id="coverForm">
 <h2 id="coverTitle"></h2>
-<p class="sub">Shelly 2PM Gen4 · Rollo · Nur Planung</p>
+<p id="technicalType" class="sub"></p>
 <p id="coverHelp"></p>
 <div id="coverRows"></div>
 <p id="coverWarning"></p>
-<small>Motor, Wattgrenzen und Firmware vor Ort prüfen. Nach Kalibrierung die Erkennungsschwelle erneut kontrollieren. Es werden keine Geräte angesteuert.</small>
+<small id="technicalHint">Motor, Wattgrenzen und Firmware vor Ort prüfen. Nach Kalibrierung die Erkennungsschwelle erneut kontrollieren. Es werden keine Geräte angesteuert.</small>
 <output id="coverError" role="alert"></output>
 <footer><button id="coverSave" class="primary">Speichern</button><button type="button" id="coverCancel">Abbrechen</button></footer>
 </form></dialog>
@@ -22,20 +22,26 @@
 const CoverEditor=(()=>{
  const el=id=>document.getElementById(id);
  function display(spec,value){
+  if(spec==='HH:MM-HH:MM'&&value!=null)return value;
   if(value==null)return 'Gerätewert behalten';
   if(Array.isArray(spec))return spec.find(([v])=>v===value)?.[1]||'?';
   return value.toLocaleString('de-DE',{maximumFractionDigits:10})+' '+spec
  }
  function source(base,d,key){
-  for(const [fields,name] of [[d?.coverOverrides,'Gerät'],[base?.customer.fields,'Kunde'],[base?.global.fields,'Global']]){
+  for(const [fields,name] of [[d?.coverOverrides||d?.technicalOverrides,'Gerät'],[base?.customer.fields,'Kunde'],[base?.global.fields,'Global']]){
    if(fields&&Object.hasOwn(fields,key))return [fields[key],name]
   }
   return [null,'Ohne Vorgabe']
  }
- function open(fields,title,values,base,level,save){
+ function open(fields,title,values,base,level,save,model='Shelly 2PM Gen4 · Rollo',legacy=72){
+  const light=Object.hasOwn(fields,'light:0.initial_state'),smoke=Object.hasOwn(fields,'ha_expiry');
+  el('technicalType').textContent=model+' · Nur Planung';
+  el('technicalHint').textContent=light?'Zeitfenster als 22:00-06:00 eintragen. Eingangsmodus, Übergangszeit und Leistungsgrenze vor Ort mit Firmware und Leuchtmittel prüfen.':smoke?
+   'Die HA-Meldefrist betrifft nur die Aktualität der MQTT-Daten. Die lokale Alarmfunktion bleibt unverändert.'+(level==='device'?' Bisherige HA-Planung für dieses Gerät · '+legacy+' h.':''):
+   'Motor, Wattgrenzen und Firmware vor Ort prüfen. Nach Kalibrierung die Erkennungsschwelle erneut kontrollieren.';
   const form=el('coverForm'),rows=el('coverRows'),dialog=el('coverEdit');
   el('coverTitle').textContent=title;el('coverError').textContent='';rows.replaceChildren();
-  el('coverHelp').textContent=level==='device'?'Erben übernimmt den Standortstandard. Gerätewert behalten setzt die Vorgabe für dieses Rollo aus.':'Bestehende Hauspläne bleiben bis zur Übernahme und Freigabe je Standort unverändert.';
+  el('coverHelp').textContent=level==='device'?'Erben übernimmt den Standortstandard. Gerätewert behalten setzt die Vorgabe für dieses Gerät aus.':'Bestehende Hauspläne bleiben bis zur Übernahme und Freigabe je Standort unverändert.';
   el('coverSave').textContent=level==='device'?'In Entwurf übernehmen':'Vorgaben speichern';
   const readers={};
   function update(){
@@ -46,12 +52,20 @@ const CoverEditor=(()=>{
     if(get('power_thr')!=null&&effective.power_limit!=null&&get('power_thr')>=effective.power_limit)warnings.push('Schwelle liegt an oder über der Leistungsgrenze. Beide Werte prüfen.');
     for(const dir of ['open','close'])if((!get('direction')||['both',dir].includes(get('direction')))&&get('holdoff')>=effective['maxtime_'+dir]&&effective['maxtime_'+dir]!=null)warnings.push('Anlaufzeit erreicht die maximale Fahrtzeit. Bitte prüfen.')
    }
+   if(light)for(const i of [0,1]){
+    const f=k=>effective['light:'+i+'.'+k];
+    if(f('auto_off')&&f('auto_off_delay')==null)warnings.push('Kanal '+(i+1)+' · Ausschaltverzögerung am Gerät prüfen.');
+    if(f('night_mode.enable')&&(!f('night_mode.active_between')||f('night_mode.brightness')==null))warnings.push('Kanal '+(i+1)+' · Fehlende Nachtwerte am Gerät prüfen.')
+   }
    el('coverWarning').textContent=[...new Set(warnings)].join(' ')
   }
   for(const [key,[name,spec]] of Object.entries(fields)){
+   if(key.endsWith('.initial_state')){
+    const heading=document.createElement('h3');heading.textContent=name.split(' · ')[0];heading.style.marginTop='1.3rem';rows.append(heading)
+   }
    const row=document.createElement('div'),label=document.createElement('label'),hint=document.createElement('small');
    const mode=document.createElement('select'),choice=Array.isArray(spec),input=document.createElement(choice?'select':'input');
-   label.textContent=name+(choice?'':' ('+spec+')');label.append(hint);
+   label.textContent=(light?name.split(' · ')[1]:name)+(choice?'':' ('+spec+')');label.append(hint);
    mode.id='mode-'+key;label.htmlFor=mode.id;input.setAttribute('aria-label',name);
    mode.append(new Option(level==='global'?'Keine Vorgabe':'Erben','inherit'));
    if(level!=='global')mode.append(new Option('Gerätewert behalten','keep'));
@@ -62,14 +76,20 @@ const CoverEditor=(()=>{
     input.append(new Option('Bitte wählen',''),...spec.map(([v,t])=>new Option(t,JSON.stringify(v))));
     input.value=own==null?'':JSON.stringify(own)
    }else{
-    input.type='number';input.min=spec==='s'?'0.1':'0';input.step='any';
-    if(spec==='s')input.max='300';
+    if(spec==='HH:MM-HH:MM'){
+     input.type='text';input.placeholder='22:00-06:00';input.pattern='([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]'
+    }else{
+     input.type='number';input.min='0';input.step='any';
+     if(spec==='s'&&!light){input.min='0.1';input.max='300'}
+     if(spec==='%')input.max='100';
+     if(spec==='h'){input.min='24';input.max='168';input.step='1'}
+    }
     input.value=own??''
    }
    readers[key]=preview=>{
     input.hidden=input.disabled=mode.value!=='set';input.required=!input.disabled;
     const value=mode.value==='inherit'?(preview?parent:undefined):mode.value==='keep'?null:
-      input.value===''?undefined:choice?JSON.parse(input.value):Number(input.value);
+      input.value===''?undefined:choice?JSON.parse(input.value):spec==='HH:MM-HH:MM'?input.value.trim():Number(input.value);
     const inherited=mode.value==='inherit';
     hint.textContent=inherited?origin+' · '+display(spec,parent):'Hier festgelegt · '+(value===undefined?'Wert fehlt':display(spec,value));
     return value

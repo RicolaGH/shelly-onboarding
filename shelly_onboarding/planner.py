@@ -39,8 +39,9 @@ async def planner_action(repo, action, data):
         if revision:
             validate(plan)
             plan.pop("coverValues", None)
+            plan.pop("technicalValues", None)
         stock, _ = await repo.read(STOCK, {})
-        return dict(coverFields=cover_plan.FIELDS, plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
+        return dict(technicalFields=cover_plan.MODELS, coverFields=cover_plan.FIELDS, plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
                     hashes={k: digest(snapshot(plan, k)) for k,d in plan["devices"].items() if d["family"] not in DISPLAYS})
     plan = data["plan"]
     if action == "preview" and data.get("functional"):
@@ -57,12 +58,14 @@ async def planner_action(repo, action, data):
         old, base = await repo.read(PLAN, EMPTY)
         require(base == data["revision"], "Hausplan wurde geändert. Bitte neu laden.")
         validate_transition(old, plan)
-        if plan["schema"] == 3:
+        if plan["schema"] in (3, 4):
             plan = deepcopy(plan)
             plan["coverValues"] = cover_plan.resolve(plan)
+            if plan["schema"] == 4:
+                plan["technicalValues"] = cover_plan.resolve_extra(plan)
         if plan["schema"] >= 2:
             support, _ = await repo.read(COMPAT, {})
-            require(plan["schema"] in support.get("schemas", []), "Freigabe wartet auf HA-App 0.7.0. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
+            require(plan["schema"] in support.get("schemas", []), "Freigabe wartet auf HA-App 0.7.1. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
         stock, _ = await repo.read(STOCK, {})
         for mac, item in stock.items():
             key = item.get("position")

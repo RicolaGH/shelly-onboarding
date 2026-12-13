@@ -76,7 +76,7 @@ def validate_position(plan, device, seen):
         return
     kind = "D" if display else "P"
     code = device.get("code", "")
-    require(plan["schema"] in (2, 3) and isinstance(code, str) and re.fullmatch(kind + r"[0-9]{2,7}", code),
+    require(plan["schema"] in (2, 3, 4) and isinstance(code, str) and re.fullmatch(kind + r"[0-9]{2,7}", code),
             "Ungültige Planposition.")
     n = int(code[1:])
     require(0 < n <= plan["numbers"].get(kind, 0) and code == kind + str(n).zfill(2 if display else 3)
@@ -115,15 +115,17 @@ def validate_transition(old, plan):
 
 def validate(plan):
     allowed = ("schema", "site", "rooms", "devices", "network")
-    if plan.get("schema") == 3:
+    if plan.get("schema") in (3, 4):
         allowed += ("coverBase", "coverValues")
-    if plan.get("schema") in (2, 3):
+    if plan.get("schema") == 4:
+        allowed += ("technicalBases", "technicalValues")
+    if plan.get("schema") in (2, 3, 4):
         allowed += ("numbers",)
         numbers = plan.get("numbers")
         keys(numbers, ("P", "D"))
         require(all(type(v) is int and 0 <= v <= 9999999 for v in numbers.values()), "Zähler prüfen.")
     keys(plan, allowed)
-    require(plan.get("schema") in (1, 2, 3), "Unbekannte Hausplan-Version.")
+    require(plan.get("schema") in (1, 2, 3, 4), "Unbekannte Hausplan-Version.")
     label(plan["site"])
     network = plan.get("network", {})
     keys(network, ("ssid", "broker", "tls"))
@@ -152,8 +154,10 @@ def validate(plan):
             validate_display(device, rooms)
             continue
         if "coverOverrides" in device:
-            require(plan["schema"] == 3 and cover_plan.pilot(device), "Vorgaben nur im Rollladenprofil.")
-        keys(device, ("coverOverrides", "code", "mobile", "name", "family", "room", "category", "profile", "initial_state",
+            require(plan["schema"] in (3, 4) and cover_plan.pilot(device), "Vorgaben nur im Rollladenprofil.")
+        if "technicalOverrides" in device:
+            require(plan["schema"] == 4, "Technische Vorgaben benötigen Planformat 4.")
+        keys(device, ("technicalOverrides", "coverOverrides", "code", "mobile", "name", "family", "room", "category", "profile", "initial_state",
                       "smoke_expiry", "channels", "topic", "led", "full_floor"))
         require(type(device.get("full_floor", False)) is bool, "Ungültiges Etagenformat.")
         family = device["family"]
@@ -182,10 +186,14 @@ def validate(plan):
         require(all(topic != old and not old.startswith(topic + "/") and not topic.startswith(old + "/")
                     for old in topics), "MQTT-Prefix bereits im Plan belegt: " + topic)
         topics.append(topic)
-    if plan["schema"] == 3:
+    if plan["schema"] in (3, 4):
         resolved = cover_plan.resolve(plan)
         if "coverValues" in plan:
             require(digest(plan["coverValues"]) == digest(resolved), "Technische Sollwerte sind inkonsistent.")
+    if plan["schema"] == 4:
+        extra = cover_plan.resolve_extra(plan)
+        if "technicalValues" in plan:
+            require(digest(plan["technicalValues"]) == digest(extra), "Gerätevorgaben sind inkonsistent.")
     return plan
 
 
@@ -194,8 +202,7 @@ def snapshot(plan, key):
     require(device["family"] not in DISPLAYS, "Displays sind nur zur Planung vorgesehen.")
     areas = {component: plan["rooms"][row["room"]].get("area", "")
              for component, row in zip(channels(device), device.get("channels", []))}
-    if "coverOverrides" in device:
-        device = {k:v for k,v in device.items() if k != "coverOverrides"}
+    device = {k:v for k,v in device.items() if k not in ("coverOverrides","technicalOverrides")}
     return dict(device=device, fields=effective(plan, device), areas=areas, network=plan.get("network", {}))
 
 

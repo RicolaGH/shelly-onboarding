@@ -408,3 +408,58 @@ class RollerSettings(unittest.IsolatedAsyncioTestCase):
         stored["coverValues"]["0"]["maxtime_open"]=2
         with self.assertRaises(ValueError):
             house.validate(stored)
+
+
+class MultiSettings(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        import cover_plan as profiles
+        self.profiles = profiles
+        self.plan = deepcopy(SITE)
+        self.plan.update(schema=4, numbers={}, coverBase=profiles.current({}, "a"), technicalBases={})
+        for i, family in enumerate(list(profiles.MODELS)[1:]):
+            self.plan["technicalBases"][family] = profiles.current({}, "a", family)
+            self.plan["devices"][str(i)] = dict(family=family, category="Sicherheit" if i==2 else "Licht",
+                                                name="Test"+str(i),room="k")
+        self.base = self.plan["technicalBases"]["shellyprodm2pm"]
+        self.values = self.profiles.resolve_extra
+
+    def test_dim_channels_independent(self):
+        old = house.snapshot(self.plan,"1")
+        self.base["global"]["fields"] = {"light:0.auto_off": True, "light:1.auto_off": True,
+                                         "light:0.night_mode.active_between":"22:00-06:00"}
+        self.base["customer"]["fields"] = {"light:1.auto_off": False, "light:0.transition_duration":0}
+        self.plan["devices"]["1"]["technicalOverrides"] = {"light:0.auto_off": None}
+        result = self.values(house.validate(self.plan))
+        self.assertIsNone(result["1"]["light:0.auto_off"])
+        self.assertIs(result["1"]["light:1.auto_off"],False)
+        self.assertEqual(result["1"]["light:0.transition_duration"],0)
+        self.assertFalse(result["0"])
+        self.assertEqual(old,house.snapshot(self.plan,"1"))
+
+    def test_invalid_model_fields(self):
+        for family, fields in [
+            ("shellyprodm1pm",{"light:1.auto_off":True}),
+            ("shellyprodm2pm",{"light:0.night_mode.active_between":"24:00-02:00"}),
+            ("shellyprodm2pm",{"light:0.night_mode.brightness":101}),
+            ("shellyprodm2pm",{"light:0.button_fade_rate":True}),
+            ("shellyplussmoke",{"ha_expiry":23}),("shellyplussmoke",{"mute":True}),
+            ("shelly2pmg4",{"light:0.power_limit":20})]:
+            with self.assertRaises(ValueError):
+                self.profiles.validate_fields(fields,family)
+
+    async def test_publish_v4(self):
+        repo=FakeRepo()
+        repo.files[house.COMPAT]=({"schemas":[1,2,3]},"prior")
+        self.plan["devices"]["2"].update(smoke_expiry=72,technicalOverrides={"ha_expiry":96,"sensor_name":"room"})
+        self.assertEqual(house.snapshot(self.plan,"2")["fields"]["smoke_expiry"],72)
+        with self.assertRaisesRegex(ValueError,"HA-App"):
+            await planner_action(repo,"publish",dict(plan=self.plan,revision="r1"))
+        with patch("housesync.repository",return_value=repo):
+            await housesync.announce(None)
+        await planner_action(repo,"publish",dict(plan=self.plan,revision="r1"))
+        stored = house.validate(repo.files[house.PLAN][0])
+        self.assertEqual(stored["technicalValues"]["2"],{"ha_expiry":96,"sensor_name":"Küche"})
+        self.assertEqual((await planner_action(repo,"load",{}))["plan"],self.plan)
+        stored["technicalValues"]["2"]["ha_expiry"]=48
+        with self.assertRaises(ValueError):
+            house.validate(stored)

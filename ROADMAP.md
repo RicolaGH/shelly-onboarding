@@ -5,8 +5,9 @@
 - [x] 0.5.2 · Betreiber-Zentrale mit einer Anmeldung im Browser. Automatische Tests und Datenübernahme aus 0.5.1 bestanden. Vom Betreiber bestätigt.
 - [x] 0.6.0 · Planformat 2, Kompatibilitätsprüfung, mobile Plugs und [Displayplanung](HAUSPLAN.md#mobile-plugs-und-displays). Planung und Abgleich bestätigt.
 - [ ] Hardwaretest aus 0.6.1 · Umzug und Geräteerkennung bei verfügbarem Standortzugriff nachholen.
-- [x] 0.7.0 · [Rollo-Vorgaben](HAUSPLAN.md#rollo-vorgaben) mit drei Ebenen und Auswirkungsanalyse. Praxistest der Oberfläche offen.
-- [ ] 0.7.1 · Einstellungen am Pilotgerät anwenden und nachweisen.
+- [x] 0.7.0 · [Rollo-Vorgaben](HAUSPLAN.md#rollo-vorgaben) mit drei Ebenen und Auswirkungsanalyse. Vererbung und Rückkehr zum Kundenwert im Hausplan bestätigt.
+- [x] 0.7.1 · [Gerätevorgaben](HAUSPLAN.md#gerätevorgaben) auf Pro Dimmer 1PM, Pro Dimmer 2PM und Plus Smoke erweitern. Praxistest der neuen Modelle offen.
+- [ ] 0.7.2 · Fähigkeiten und Firmware prüfen, Soll-Ist-Vergleich, Sicherung, gezielte Anwendung und Rücklesen je Gerät. Modellweise mit Hardware abnehmen.
 - [ ] 0.8.0 · Geprüfte Displayprofile freigeben.
 
 ## Reihenfolge und Abnahme
@@ -17,7 +18,8 @@
 | 0.6.0 | Ortsbezug, stabile Kennungen, Displayplanung, kompatibles Planformat | Vor der nächsten Serienanlage. Testplan mit elf Rollläden laden. Ein unveränderter Altplan behält sämtliche Prefixe und Freigabezustände. |
 | 0.6.1 | Plug umziehen und Hardwarebestand auslesen | Mit einem Plug testen. Drei Beispieldisplays anhand tatsächlicher Modellkennung und Firmware identifizieren. Erst lesend. |
 | 0.7.0 | Technische Standards pro Feld und Auswirkungsanalyse | Ohne Hardware planbar. Ein Standard für 2PM Gen4 im Rollladenprofil und eine Geräteausnahme dienen als Pilot. |
-| 0.7.1 | 2PM anwenden, zurücklesen, nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
+| 0.7.1 | Vier Modellprofile im Plan | Getrennte Kanäle, Modellversionen und Hausfreigaben prüfen. |
+| 0.7.2 | Vorgaben je Modell anwenden und zurücklesen, beim Rollo nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
 | 0.8.0 | Displayeinrichtung und weitere Modellprofile | Je Modell und Firmware nur tatsächlich geprüfte Funktionen freischalten. Manuelle Schritte bleiben im Abnahmeprotokoll sichtbar. |
 
 0.7.0 wurde vorgezogen. Der Umfang aus 0.6.1 wird in eine spätere Version eingeplant. Die Hardwaretermine bestimmen, wann Schreiben und Abnahme möglich sind. Produktive Geräte bleiben bis zu einem expliziten Einrichtungsauftrag unverändert.

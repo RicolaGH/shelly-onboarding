@@ -30,7 +30,7 @@ dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b
 footer{padding:24px 0;color:#516c66;font-size:13px}
 @media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.7.0</small><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.7.1</small><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <section class="panel" id="startChoice" hidden style="margin:10vh auto;max-width:510px">
 <h1>Willkommen</h1>
@@ -83,6 +83,7 @@ footer{padding:24px 0;color:#516c66;font-size:13px}
 <small id="tokenHelp"></small>
 <output class="error"></output><div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Prüfen und speichern</button></div>
 </form></dialog>
+<dialog id="typePicker"><h2 id="typeHeading">Gerätetyp wählen</h2><div id="typeOptions" style="display:grid;gap:12px;margin:18px 0"></div><button class="cancel">Abbrechen</button></dialog>
 <!--cover-editor-->
 <script>
 'use strict';
@@ -114,15 +115,25 @@ function edit(form,values,save){
  $('syncFeedback').textContent='';
  submit(form,async v=>{await save({...v,version});dialog.close();await refresh()});dialog.showModal()
 }
-function standards(customer=''){
- const version=data.sync.version,profiles=data.profiles,level=customer?'customer':'global';
+function standards(customer='',family=''){
+ if(!family){
+  $('typeHeading').textContent=customer?'Technische Vorgaben · '+data.customers[customer].name:'Globale Gerätestandards';
+  $('typeOptions').replaceChildren();
+  for(const key of Object.keys(data.technicalFields)){
+   const version=data.profileSets[key][customer||'global']?.version||0;
+   const name=data.models[key]+(key==='shelly2pmg4'?' · Rollo':'');
+   $('typeOptions').append(button(name+' · V'+version,()=>{$('typePicker').close();standards(customer,key)}))
+  }
+  $('typePicker').showModal();return
+ }
+ const version=data.sync.version,profiles=data.profileSets[family],level=customer?'customer':'global';
  const title=customer?'Technische Vorgaben · '+data.customers[customer].name:'Globale Gerätestandards';
  const current=profiles[customer||'global']||{fields:{},version:0};
- CoverEditor.open(data.coverFields,title+' · V'+current.version,current.fields,
+ CoverEditor.open(data.technicalFields[family],title+' · V'+current.version,current.fields,
    customer?{global:profiles.global||{fields:{}},customer:{fields:{}}}:null,level,async fields=>{
-    await api('/api/standards',{customer,fields,version});await refresh();
-    $('syncFeedback').className='sub';$('syncFeedback').textContent='Lokal gespeichert. Im Hausplan „Rollo-Vorgaben“ öffnen und Änderungen prüfen.'
-   })
+    await api('/api/standards',{customer,fields,version,family});await refresh();
+    $('syncFeedback').className='sub';$('syncFeedback').textContent='Lokal gespeichert. Im Hausplan „Gerätevorgaben“ öffnen und Änderungen prüfen.'
+   },data.models[family]+(family==='shelly2pmg4'?' · Rollo':''))
 }
 $('standards').onclick=()=>standards();
 function customer(id){
@@ -144,6 +155,11 @@ function showStats(el,info){
  const client=data.sites[el.id.slice(7)]?.customer;
  if(info.rollers&&['global',client].some((k,i)=>(data.profiles[k]?.version||0)!==info.coverVersions[i])){
   el.append(element('small','Rollo-Vorgaben prüfen','tag warn'))
+ }
+ for(const [family,versions] of Object.entries(info.versions||{})){
+  if(['global',client].some((k,i)=>(data.profileSets[family][k]?.version||0)!==versions[i])){
+   el.append(element('small',data.models[family]+' · Vorgaben prüfen','tag warn'))
+  }
  }
  el.append(element('span',info.status,'tag'+(['Abweichung','Planänderung offen'].includes(info.status)?' warn':'')),
  element('small',info.done+' von '+info.planned+' eingerichtet'+(info.revision?' · '+info.revision:'')))

@@ -159,3 +159,25 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(other["customer"]["version"],0)
         self.assertNotIn(b"maxtime_open",self.path.read_bytes())
         self.assertFalse(Fake.store)
+
+    async def test_model_standards_are_independent(self):
+        await self.login()
+        a,c = await self.add("A","test/a")
+        b,_ = await self.add("B","test/b")
+        state = await self.post("/api/list")
+        version = state["sync"]["version"]
+        for family,customer,fields in [
+            ("shelly2pmg4","",{"maxtime_open":60}),
+            ("shellyprodm2pm",c["customer"],{"light:1.auto_off":False}),
+            ("shellyplussmoke","",{"ha_expiry":72})]:
+            result=await self.post("/api/standards",dict(customer=customer,fields=fields,
+                                                       version=version,family=family))
+            version=result["version"]
+        own=(await self.post(a+"api/house-load"))["centralBases"]
+        other=(await self.post(b+"api/house-load"))["centralBases"]
+        self.assertEqual(own["shelly2pmg4"]["global"]["fields"],{"maxtime_open":60})
+        self.assertEqual(own["shellyprodm2pm"]["customer"]["version"],1)
+        self.assertEqual(other["shellyprodm2pm"]["customer"]["version"],0)
+        self.assertEqual(own["shellyprodm1pm"]["global"]["version"],0)
+        self.assertEqual(other["shellyplussmoke"]["global"]["fields"],{"ha_expiry":72})
+        self.assertFalse(Fake.store)
