@@ -1,6 +1,6 @@
-# SmartHomeMaster · Service-Zentrale 0.5.2
+# SmartHomeMaster · Service-Zentrale 0.6.0
 
-Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.5.1 aus demselben Quellpaket. Zur Nutzung der neuen Oberfläche in Home Assistant die App ebenfalls auf 0.5.1 aktualisieren. Der bestehende Plan bleibt mit der HA-App 0.3.3 lesbar.
+Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. Sie nutzt den Hausplan 0.6.0 und läuft unabhängig von Home Assistant. Für die Freigabe mobiler Plugs oder Displays ist die Bestätigung der HA-App 0.6.0 am Standort erforderlich.
 
 **Rechnerwechsel:** Vor dem ersten Start die Anleitung zur Wiederherstellung unten beachten.
 
@@ -12,9 +12,9 @@ Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte 
 4. Die [lokale Zentrale](http://127.0.0.1:8410/) öffnet sich im Browser. Das bisherige Masterpasswort einmal dort eingeben. Nur bei einer echten Ersteinrichtung **Neu einrichten** wählen, ein starkes Passwort mit mindestens 16 Zeichen festlegen, bestätigen und im Passwortmanager sichern. Eine Passwortzurücksetzung ist nicht möglich.
 5. Das Startfenster geöffnet lassen. Ein erneuter Start derselben lokalen Version öffnet die laufende Zentrale. Zum Beenden abmelden und im Startfenster Strg+C drücken.
 
-## Update von 0.5.1
+## Update von 0.5.1 oder 0.5.2
 
-Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Home Assistant bleibt auf 0.5.1.
+Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Die HA-App ebenfalls auf 0.6.0 aktualisieren und **GitHub abgleichen** wählen. Details zur [Planung mobiler Plugs und Displays](../HAUSPLAN.md#mobile-plugs-und-displays).
 
 Falls unerwartet die Ersteinrichtung erscheint, **keine neue Datenbank anlegen**. Den im Startfenster angezeigten Pfad, Windows-Benutzer und ggf. `SHM_DATA` prüfen. Bei einem Rechnerwechsel die Wiederherstellung unten verwenden. Sie läuft weiterhin separat über `Wiederherstellen.cmd`.
 

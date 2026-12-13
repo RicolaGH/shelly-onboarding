@@ -1,4 +1,4 @@
-"""SmartHomeMaster 0.5.2. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.6.0. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
 import http.client
@@ -266,7 +266,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         page = (ROOT / "dashboard.html").read_text(encoding="utf-8")
         if request.path == "/login" and path is not None and not path.exists():
             page = page.replace('data-mode="login"', 'data-mode="restore"' if secure else 'data-mode="setup"')
-        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.5.2"})
+        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.6.0"})
 
     async def listing(request):
         authorize(request[PRINCIPAL], "directory")
@@ -339,7 +339,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
             page = (HA / "planner.html").read_text(encoding="utf-8")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.5.1", "Zentrale 0.5.2 · Hausplan 0.5.1")
+            page = page.replace("Version 0.6.0", "Zentrale 0.6.0 · Hausplan 0.6.0")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -403,7 +403,7 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.5.2 ·", file)
+    print("SmartHomeMaster 0.6.0 ·", file)
     if sys.argv[1:] == ["--restore"]:
         asyncio.run(recover(file))
         return
@@ -435,7 +435,7 @@ def running_local():
     try:
         conn.request("GET", "/login")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.5.2"
+        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.6.0"
     except (OSError, http.client.HTTPException):
         return False
     finally:

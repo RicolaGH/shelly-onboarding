@@ -83,5 +83,5 @@ class BrowserLogin(unittest.IsolatedAsyncioTestCase):
             reply.status=200
             reply.getheader.return_value=None
             self.assertFalse(running_local())
-            reply.getheader.return_value="0.5.2"
+            reply.getheader.return_value="0.6.0"
             self.assertTrue(running_local())

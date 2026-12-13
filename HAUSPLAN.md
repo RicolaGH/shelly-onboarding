@@ -1,6 +1,14 @@
-# Hausplan einrichten · 0.5.1
+# Hausplan einrichten · 0.6.0
 
 Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
+
+## Mobile Plugs und Displays
+
+1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.6.0 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
+2. Zentrale 0.6.0 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
+3. Über **+ Display** die gewünschte Anzahl eintragen. Drei neue Displays im leeren Displaybestand ergeben D01 bis D03. Modell und Montageort können offenbleiben. Unter **Montageort offen** lassen sich die Geräte später einzeln zuordnen. Dashboard-Pfad ohne Host, Token oder Abfrageparameter angeben. Funktionen sind Planungswünsche. Die Stückliste zählt jedes Display einmal. Es gibt keine automatische Bestellung oder Einrichtung.
+4. Die erste Übernahme eines mobilen Plugs oder Displays im Entwurf aktiviert Format 2. Die Freigabe prüft die gespeicherte Unterstützung am Standort. Bei fehlender Bestätigung den Entwurf im Tab offen lassen, die HA-App abgleichen und die Freigabe wiederholen. Keine ältere App mit einem bereits umgestellten Standort verwenden. Die Kompatibilitätsdatei bestätigt den letzten unterstützten Stand und erkennt keinen späteren Downgrade.
+5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.6.0 geplant. Der gezielte Abgleich der HA-Zuordnung folgt in 0.6.1. Die allgemeine Planaktualisierung ist dafür gesperrt.
 
 ## Standort verbinden
 

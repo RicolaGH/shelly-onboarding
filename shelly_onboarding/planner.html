@@ -37,17 +37,37 @@ td:last-child,th:last-child{text-align:right}progress{accent-color:#08675e;width
 .space button,article button{padding:.35rem .55rem}.menu{margin:0}.menu>summary{list-style:none;padding:.25rem .55rem;border:1px solid #bdceca;background:white;border-radius:6px;cursor:pointer}.menu[open] summary{margin-bottom:.4rem}
 #filters{margin-bottom:.8rem}#names:empty{display:none}.target{color:#874411;font-weight:600}
 @media(max-width:620px){.nameRow{grid-template-columns:1fr}.nameRow label.tools{justify-content:start}#batchRooms label{grid-template-columns:1fr 5rem}#batchRooms label small{grid-column:1;grid-row:2}#batchRooms input{grid-column:2;grid-row:1/3}.space article{margin-left:.35rem}}
-</style><main><header><div><h1>Hausplan</h1><small>Version 0.5.1</small><p id="revision"></p></div><div id="metrics"></div></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
+#displayDialog{width:min(850px,96vw);max-height:90vh;border:1px solid #bdceca;border-radius:16px;color:inherit;padding:1.4rem}
+#displayDialog::backdrop{background:#123b3b66}
+#displayForm h3{margin:1.2rem 0 .4rem;font-size:1rem}
+#displayResult{color:#874411;margin:.7rem 0}
+#targetRooms .tools{padding:.35rem .7rem;border-radius:.5rem;background:#eef6f3}
+</style><main><header><div><h1>Hausplan</h1><small>Version 0.6.0</small><p id="revision"></p></div><div id="metrics"></div></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
 <section><h2>Standort</h2><label>Name des Standorts<input id="site" maxlength="64"></label><details><summary>Vorgaben für das lokale Verbindungsprofil</summary><div class="grid"><label>WLAN-SSID<input id="ssid"></label><label>MQTT-Broker mit Port<input id="broker"></label><label>TLS<select id="tls"><option value="">Lokal festgelegt</option><option>user_ca.pem</option><option>ca.pem</option><option>off</option></select></label></div></details></section>
 <section>
 <div class="line"><nav id="buttons" aria-label="Ansicht"><button id="treeTab">Räume</button><button id="listTab">Geräte</button><button id="bomTab">Stückliste</button></nav>
-<div class="tools"><button id="rename">Namen &amp; MQTT</button><button id="newRoom">+ Raum</button><button id="newDevice" class="primary">+ Gerät</button></div></div>
+<div class="tools"><button id="rename">Namen &amp; MQTT</button><button id="newRoom">+ Raum</button><button id="newDisplay">+ Display</button><button id="newDevice" class="primary">+ Gerät</button></div></div>
 <div class="tools" id="templateTools"><select aria-label="Vorlage" id="templateList"></select><button id="applyTemplate">Vorlage nutzen</button><button id="batchTemplate">Serie planen</button><button id="removeTemplate" class="danger" hidden>Vorlage löschen</button></div>
 <div class="tools" id="filters"><select id="typeFilter" aria-label="Modell"></select><select id="statusFilter" aria-label="Status"><option value="">Alle Status</option><option>Geplant</option><option>Eingerichtet</option><option>Geprüft</option><option>Abweichung</option><option value="open">Weitere offene Aufgaben</option></select></div><div id="roomlist"></div><div id="positions" hidden></div><div id="bom" hidden></div>
 <details id="roomEditor"><summary>Raum hinzufügen oder bearbeiten</summary>
 <form id="roomForm"><div class="grid"><label>Etage<input id="floor" required placeholder="EG" list="floors"></label><datalist id="floors"></datalist><label>Raumname<input id="roomName" required placeholder="Küche"></label><label>HA-Bereichs-ID (optional)<input id="area" placeholder="kueche"></label></div><button id="saveRoom">Raum hinzufügen</button><button type="button" id="cancelRoom" hidden>Abbrechen</button></form></details>
-<details id="editor"><summary>Gerät planen oder bearbeiten</summary><form id="deviceForm"><div class="grid"><label>Gerätename<input id="deviceName" maxlength="64" required></label><label>Montageort<select id="room" required></select></label><label>Modell<select id="model"></select></label><label>Geräteart<select id="category"><option>Licht</option><option>Rollo</option><option>Sicherheit</option><option>Sonstige</option></select></label><label id="profileLabel">2PM-Betriebsart<select id="profile"><option value="switch">Zwei Schalter</option><option value="cover">Rollo</option></select></label><small id="modeHint" hidden></small><label id="initialLabel">Nach Stromausfall<select id="initial"><option value="off">Aus</option><option value="on">Ein</option><option value="restore_last">Letzter Zustand</option></select></label><label id="ledLabel">LED-Anzeige<select id="led"><option value="">Gerätewert behalten</option><option value="off">Aus</option><option value="power">Leistung</option><option value="switch">Schalterzustand</option></select></label><label id="expiryLabel">Meldefrist in Stunden<input id="expiry" type="number" min="24" max="168" value="72"></label></div><div id="channels"></div><label>MQTT-Namensregel<select id="rule"><option value="functional">Funktion oder Nummer</option><option value="old">Ausführlicher Gerätename</option><option value="fixed">Fester MQTT-Prefix</option></select></label><label id="fixedLabel">Fester MQTT-Prefix<input id="topic" placeholder="Automatisch aus Montageort, Geräteart und Name"></label><output id="preview"></output><div class="tools"><button class="primary">In Entwurf übernehmen</button><button type="button" id="saveTemplate" hidden>Als Vorlage speichern</button><button type="button" id="cancelDevice">Abbrechen</button></div></form></details></section>
-<section><h2>Gerätebestand</h2><div id="stock"></div></section></div><footer><button class="primary" id="publish" disabled>Hausplan freigeben</button><button id="reload">Stand neu laden</button></footer></main><dialog id="batch"><h2 id="batchHead">Serie planen</h2><strong id="batchTitle"></strong>
+<details id="editor"><summary>Gerät planen oder bearbeiten</summary><form id="deviceForm"><div class="grid"><label>Gerätename<input id="deviceName" maxlength="64" required></label><label><span id="placeLabel">Montageort</span><select id="room" required></select></label><label>Modell<select id="model"></select></label><label id="usageLabel">Einsatzart<select id="usage"><option value="mobile">Mobil</option><option value="fixed">Ortsfest</option></select></label><label>Geräteart<select id="category"><option>Licht</option><option>Rollo</option><option>Sicherheit</option><option>Sonstige</option></select></label><label id="profileLabel">2PM-Betriebsart<select id="profile"><option value="switch">Zwei Schalter</option><option value="cover">Rollo</option></select></label><small id="modeHint" hidden></small><label id="initialLabel">Nach Stromausfall<select id="initial"><option value="off">Aus</option><option value="on">Ein</option><option value="restore_last">Letzter Zustand</option></select></label><label id="ledLabel">LED-Anzeige<select id="led"><option value="">Gerätewert behalten</option><option value="off">Aus</option><option value="power">Leistung</option><option value="switch">Schalterzustand</option></select></label><label id="expiryLabel">Meldefrist in Stunden<input id="expiry" type="number" min="24" max="168" value="72"></label></div><div id="channels"></div><label id="ruleLabel">MQTT-Namensregel<select id="rule"><option value="functional">Funktion oder Nummer</option><option value="old">Ausführlicher Gerätename</option><option value="fixed">Fester MQTT-Prefix</option></select></label><label id="fixedLabel">Fester MQTT-Prefix<input id="topic" placeholder="Automatisch aus Montageort, Geräteart und Name"></label><small id="mobileNote" hidden>Die Kennung bleibt bei Raum- und Namenswechseln erhalten. Änderungen der HA-Zuordnung werden hier nur geplant.</small><output id="preview"></output><div class="tools"><button class="primary">In Entwurf übernehmen</button><button type="button" id="saveTemplate" hidden>Als Vorlage speichern</button><button type="button" id="cancelDevice">Abbrechen</button></div></form></details></section>
+<section><h2>Gerätebestand</h2><div id="stock"></div></section></div><footer><button class="primary" id="publish" disabled>Hausplan freigeben</button><button id="reload">Stand neu laden</button></footer></main><dialog id="displayDialog"><form id="displayForm">
+<h2 id="displayHeading">Shelly Display planen</h2>
+<p class="sub">Bedienung · Nur Planung. Modell und Montageort können offenbleiben. Kein automatischer MQTT-Prefix.</p>
+<div class="grid">
+<label id="displayQty">Anzahl<input type="number" id="displayCount" min="1" max="100" required value="1"></label>
+<label>Name (optional)<input id="displayName" maxlength="55" placeholder="Display"></label>
+<label>Modell<select id="displayModel"></select></label>
+<label>Montageort<select id="displayRoom"></select></label>
+<label>Ausrichtung<select id="orientation"><option value="">Offen</option><option value="portrait">Hochformat</option><option value="landscape">Querformat</option></select></label>
+<label>Dashboard-Pfad (optional)<input id="dashboardPath" maxlength="128" placeholder="dashboard-haus/start"></label></div>
+<small>Nur den relativen Pfad eintragen. Keine Zugangsdaten oder URL-Parameter.</small>
+<h3>Zielräume</h3><div id="targetRooms" class="tools"></div>
+<h3>Gewünschte Funktionen</h3><div class="grid" id="displayFunctions"></div>
+<output id="displayResult" role="status"></output>
+<div class="tools"><button class="primary">In Entwurf übernehmen</button><button type="button" id="displayCancel">Abbrechen</button></div>
+</form></dialog><dialog id="batch"><h2 id="batchHead">Serie planen</h2><strong id="batchTitle"></strong>
 <p class="sub" id="batchIntro">Zusätzliche Geräte pro Montageort wählen. Neue Geräte erhalten eigene Namen und automatische MQTT-Prefixe. Abweichende Zielräume bleiben erhalten.</p>
 <div id="batchRooms"></div><strong id="batchCount"></strong><button id="markAutomatic" hidden>Alle ohne festen Prefix markieren</button><div id="names"></div><output id="batchResult" role="status"></output>
 <div class="tools"><button id="checkBatch">Vorschau prüfen</button><button class="primary" id="takeBatch" disabled>In Entwurf übernehmen</button><button id="closeBatch">Abbrechen</button></div></dialog>
@@ -76,6 +96,68 @@ function changed(){dirty=true;siteFields();localStorage.setItem(draftKey(),JSON.
 function siteFields(){plan.site=$('site').value.trim();plan.network=Object.fromEntries(['ssid','broker','tls'].filter(k=>$(k).value).map(k=>[k,$(k).value]))}
 function resetRoom(){$('roomEditor').open=false;roomId='';$('roomForm').reset();$('saveRoom').textContent='Raum hinzufügen';$('cancelRoom').hidden=true}
 let autoName=true,legacyProfile=false;
+function isDisplay(family){return catalog[family]?.features.includes('display')}
+function allocate(draft,device){
+ if(device.code||(!device.mobile&&!isDisplay(device.family)))return;
+ const kind=device.mobile?'P':'D';
+ draft.schema=2;draft.numbers??={};
+ const n=(draft.numbers[kind]||0)+1;
+ draft.numbers[kind]=n;device.code=kind+String(n).padStart(kind==='P'?3:2,'0')
+}
+let displayKey='';
+const functionsMap={dashboard:'HA-Dashboard',sensor:'Sensoren',relay:'Relais',mqtt:'MQTT'};
+function openDisplay(id='',d={}){
+ displayKey=id;
+ $('displayForm').reset();$('displayResult').textContent='';
+ $('displayHeading').textContent=id?d.code+' · Display bearbeiten':'Shelly Displays planen';
+ $('displayQty').hidden=!!id;$('displayCount').value='1';
+ $('displayName').value=d.name||'';
+ $('displayModel').replaceChildren(...Object.entries(models).filter(([k])=>isDisplay(k)).map(([k,v])=>new Option(v,k)));
+ $('displayModel').value=d.family||'display';
+ rooms($('displayRoom'));$('displayRoom').prepend(new Option('Offen',''));$('displayRoom').value=d.room||'';
+ $('orientation').value=d.orientation||'';$('dashboardPath').value=d.dashboard||'';
+ $('targetRooms').replaceChildren();
+ for(const [key] of orderedRooms()){
+  const input=node('input','');input.type='checkbox';input.value=key;input.style.width='auto';input.checked=d.targets?.includes(key)||false;
+  const label=node('label','');label.className='tools';label.append(input,node('span',roomText(key)));$('targetRooms').append(label);
+  input.setAttribute('aria-label',roomText(key))
+ }
+ $('displayFunctions').replaceChildren();
+ for(const [key,title] of Object.entries(functionsMap)){
+  const label=node('label',title),select=node('select','');select.name=key;
+  select.append(new Option('Offen',''),new Option('Automatisch gewünscht','auto'),new Option('Manuell','manual'),new Option('Nicht unterstützt','unsupported'));
+  select.value=d.functions?.[key]||'';label.append(select);$('displayFunctions').append(label)
+ }
+ $('displayDialog').showModal()
+}
+$('newDisplay').onclick=()=>openDisplay();
+$('displayCancel').onclick=()=>$('displayDialog').close();
+$('displayForm').onsubmit=async e=>{
+ e.preventDefault();
+ const button=e.submitter;if(button)button.disabled=true;
+ try{
+  siteFields();const draft=structuredClone(plan),qty=displayKey?1:Number($('displayCount').value);
+  for(let i=0;i<qty;i++){
+   const d={family:$('displayModel').value,room:$('displayRoom').value,category:'Bedienung',
+    dashboard:$('dashboardPath').value.trim(),orientation:$('orientation').value,
+    targets:Array.from($('targetRooms').querySelectorAll('input:checked'),x=>x.value),
+    functions:Object.fromEntries(Array.from($('displayFunctions').querySelectorAll('select')).filter(x=>x.value).map(x=>[x.name,x.value]))};
+   if(displayKey)d.code=plan.devices[displayKey].code;
+   allocate(draft,d);
+   const name=$('displayName').value.trim();
+   d.name=name&&qty===1?name:(name||'Display')+' '+d.code;
+   draft.devices[displayKey||'geraet-'+newUUID()]=d
+  }
+  await api('preview',{plan:draft});plan=draft;changed();render();$('displayDialog').close()
+ }catch(err){$('displayResult').textContent=err.message}finally{if(button)button.disabled=false}
+};
+function mobile(){return $('model').value==='plug'&&$('usage').value==='mobile'}
+function usageFields(){
+ $('usageLabel').hidden=$('model').value!=='plug';
+ $('placeLabel').textContent=mobile()?'Einsatzraum':'Montageort';
+ $('ruleLabel').hidden=mobile();$('mobileNote').hidden=!mobile();ruleFields()
+}
+$('usage').onchange=()=>{usageFields();preview()};
 function suggestName(){
  if(!autoName)return;
  const room=plan.rooms[$('room').value];
@@ -93,6 +175,7 @@ function channelValues(){
  return Array.from($('channels').children,row=>({name:row.querySelector('input').value.trim(),room:row.querySelector('select').value}));
 }
 function deviceFields(seed=[]){
+ usageFields();
  syncMode();
  suggestName();
  const model=catalog[$('model').value],features=model.features;
@@ -113,15 +196,17 @@ function candidate(){const family=$('model').value;const d={family,name:$('devic
  const rows=channelValues();
  while(rows.length&&!rows.at(-1).name&&rows.at(-1).room===d.room)rows.pop();
  d.channels=rows.map(({name,room},i)=>({room,name:name||(rows.length===1?d.name:d.name.slice(0,62)+'_'+(i+1))}));
+ if(mobile()){d.mobile=true;if(previous?.code)d.code=previous.code;return d}
  if($('rule').value==='fixed'){
   if(!$('topic').value.trim())throw Error('Bitte festen MQTT-Prefix eintragen.');
   d.topic=$('topic').value.trim()
  }
  return d}
-function ruleFields(){$('fixedLabel').hidden=$('rule').value!=='fixed'}
+function ruleFields(){$('fixedLabel').hidden=mobile()||$('rule').value!=='fixed'}
 $('rule').onchange=()=>{ruleFields();preview()};
 function singlePreview(draft,key){
- return api('preview',{plan:draft,functional:$('rule').value==='functional'?[key]:[]})
+ allocate(draft,draft.devices[key]);
+ return api('preview',{plan:draft,functional:!draft.devices[key].mobile&&$('rule').value==='functional'?[key]:[]})
 }
 function edit(id='',d={}){position=id;
  autoName=!d.name;
@@ -129,6 +214,9 @@ function edit(id='',d={}){position=id;
  legacyProfile=catalog[d.family]?.features.includes('cover')&&!!d.profile&&d.profile!==(d.category==='Rollo'?'cover':'switch');
  $('deviceForm').reset();rooms($('room'),d.room);$('deviceName').value=d.name||'';$('model').value=d.family||'plug';$('category').value=d.category||'Sonstige';$('initial').value=d.initial_state||'off';$('profile').value=d.profile||'switch';$('led').value=d.led||'';$('expiry').value=d.smoke_expiry||72;$('topic').value=d.topic||Object.values(stock||{}).find(i=>i.position===id&&id)?.topic||'';const locked=!!bound(id);
  $('rule').value=$('topic').value?'fixed':plan.devices[id]?'old':'functional';
+ $('usage').value=(d.mobile??(!id&&!d.topic))?'mobile':'fixed';
+ $('usage').disabled=!!id;
+ $('model').disabled=locked||!!d.mobile&&!!id;
  $('rule').disabled=locked;$('topic').readOnly=locked;ruleFields();
  deviceFields(d.channels);$('editor').open=true;preview()}
 let previewTimer;function preview(){const run=++previewRun;clearTimeout(previewTimer);$('preview').textContent='';previewTimer=setTimeout(async()=>{try{siteFields();const key=position||'vorschau',data=structuredClone(plan);data.devices[key]=candidate();const result=await singlePreview(data,key);if(run===previewRun)$('preview').textContent=result.previews[key]}catch(e){if(run===previewRun)$('preview').textContent=e.message}},300)}
@@ -141,8 +229,8 @@ function render(){
  for(const [k,v] of Object.entries(item.differences||{})){
  const diff=node('p',k+' · Soll '+v.soll+' · Ist '+v.ist),d=plan.devices[item.position];
  if(d&&v.ist!=null&&(k==='led'||k==='sys.device.name'||k==='switch:0.initial_state'||/^(switch|light|cover):[01]\.name$/.test(k)))diff.append(btn('Ist-Wert in Entwurf übernehmen',()=>{
- d.topic=item.topic;if(k==='led')d.led=v.ist;else if(k==='sys.device.name')d.name=v.ist;else if(k.endsWith('.initial_state'))d.initial_state=v.ist;else{const i=Number(k.split(':')[1][0]);if(!d.channels?.[i])return;d.channels[i].name=v.ist}changed();render()}));r.append(diff)}
- if(!item.position&&models[item.family])r.append(btn('Als Planposition vorbereiten',()=>{const room=Object.keys(plan.rooms).find(k=>plan.rooms[k].area&&plan.rooms[k].area===item.area);edit('geraet-'+mac,{...item,room,channels:[item.channel_0,item.channel_1].filter(Boolean).map(name=>({name,room}))})}));$('stock').append(r)}
+ if(!d.mobile)d.topic=item.topic;if(k==='led')d.led=v.ist;else if(k==='sys.device.name')d.name=v.ist;else if(k.endsWith('.initial_state'))d.initial_state=v.ist;else{const i=Number(k.split(':')[1][0]);if(!d.channels?.[i])return;d.channels[i].name=v.ist}changed();render()}));r.append(diff)}
+ if(!item.position&&models[item.family]&&!isDisplay(item.family))r.append(btn('Als Planposition vorbereiten',()=>{const room=Object.keys(plan.rooms).find(k=>plan.rooms[k].area&&plan.rooms[k].area===item.area);edit('geraet-'+mac,{...item,room,channels:[item.channel_0,item.channel_1].filter(Boolean).map(name=>({name,room}))})}));$('stock').append(r)}
  if(!Object.keys(stock).length)$('stock').textContent='Noch keine Geräte gemeldet.';
  $('revision').textContent=revision?'Freigegebener Stand '+revision.slice(0,8):'Erster Hausplan';
 }
@@ -150,6 +238,7 @@ let catalog={},templates={},templateVersion='',view='tree',released,series=null,
 function presetEntries(){
  const rows=[];
  for(const [family,m] of Object.entries(catalog)){
+  if(isDisplay(family))continue;
   if(m.features.includes('cover')){
    rows.push(['Rollladen · '+m.label,{family,profile:'cover',category:'Rollo'}]);
    rows.push(['Zwei Schalter · '+m.label,{family,profile:'switch',category:'Licht',initial_state:'off'}]);
@@ -192,6 +281,7 @@ $('removeTemplate').onclick=guard(async()=>{
  if(name&&confirm('Vorlage „'+name+'“ für alle Standorte entfernen? Bestehende Geräte bleiben erhalten.'))await storePreset(name,{},true)
 });
 function openEditor(id='',d={}){
+ if(isDisplay(d.family))return openDisplay(id,d);
  if(!Object.keys(plan.rooms).length){notify('Bitte zuerst einen Raum anlegen.');return openRoom()}
  edit(id,d);$('editor').scrollIntoView({block:'start'});$('deviceName').focus()
 }
@@ -219,12 +309,13 @@ function freshName(d,room,devices,ignore=''){
 function copyForRoom(d,room,devices){
  const name=freshName(d,room,devices);
  const copy={...settingsOf(d),room,name,full_floor:true};
+ if(d.family==='plug'&&(d.mobile??!d.room))copy.mobile=true;
  copy.channels=(d.channels||[]).map(c=>({name:c.name===d.name?name:c.name,room:c.room===d.room?room:c.room}));
  return copy
 }
 function duplicate(d){
  const copy=copyForRoom(d,d.room,plan.devices);
- delete copy.name;openEditor('',copy)
+ delete copy.name;if(d.family==='plug')copy.mobile=!!d.mobile;openEditor('',copy)
 }
 let staged,lines=[],timer,renaming=false;
 function resetBatch(){
@@ -288,19 +379,19 @@ async function checkNames(){
    if(!name)throw Error('Bitte alle ausgewählten Gerätenamen ausfüllen.');
    for(const c of copy.channels||[])if(c.name===copy.name)c.name=name;
    copy.name=name;delete copy.topic;
-   draft.devices[l.id]=copy;keys.push(l.id)
+   allocate(draft,copy);draft.devices[l.id]=copy;keys.push(l.id)
   }
   if(!keys.length)throw Error('Bitte mindestens ein Gerät auswählen.');
   const result=await api('preview',{plan:draft,functional:keys});if(run!==seriesRun)return;
   for(const l of lines){
    if(l.choose&&!l.choose.checked)continue;
    const prefix=result.previews[l.id];
-   draft.devices[l.id].topic=prefix;
+   if(!draft.devices[l.id].mobile)draft.devices[l.id].topic=prefix;
    l.topic.textContent=(renaming?'Bisher · '+existingTopics[l.id]+'\nNeu · ':'')+prefix
   }
   staged=draft;$('takeBatch').disabled=false;
   $('takeBatch').textContent=keys.length+' in Entwurf übernehmen';
-  $('batchResult').textContent='Vorschau geprüft. Aus Rollo_Bad_links wird die Endung Links.';
+  $('batchResult').textContent='Vorschau geprüft. Namen und Prefixe vor der Übernahme kontrollieren.';
  }catch(err){
   if(run===seriesRun){
    $('batchResult').textContent=err.message;
@@ -314,7 +405,7 @@ $('markAutomatic').onclick=()=>{
  queueCheck()
 };
 $('rename').onclick=guard(async()=>{
- const items=Object.entries(plan.devices).filter(([id])=>!bound(id)).sort((a,b)=>roomText(a[1].room).localeCompare(roomText(b[1].room),'de'));
+ const items=Object.entries(plan.devices).filter(([id,d])=>!bound(id)&&!d.code).sort((a,b)=>roomText(a[1].room).localeCompare(roomText(b[1].room),'de'));
  if(!items.length)return notify('Keine ungebundenen Geräte vorhanden.');
  siteFields();existingTopics=(await api('preview',{plan})).previews;
  renaming=true;$('markAutomatic').hidden=!items.some(([,d])=>!d.topic);resetBatch();$('batchHead').textContent='Namen und MQTT ändern';
@@ -352,7 +443,7 @@ function orderedRooms(){
 }
 let bindings=new Map();
 function bound(id){return bindings.get(id)}
-function usedRoom(id){return Object.values(plan.devices).some(d=>d.room===id||d.channels?.some(c=>c.room===id))}
+function usedRoom(id){return Object.values(plan.devices).some(d=>d.room===id||d.targets?.includes(id)||d.channels?.some(c=>c.room===id))}
 function editClosed(){edit();$('editor').open=false;clearTimeout(previewTimer)}
 function removeDevice(id){
  if(bound(id))return notify('Ein gebundenes Gerät kann nicht gelöscht werden.');
@@ -389,9 +480,17 @@ function deviceRow([id,d],tree=false){
  const article=node('article',''),state=stateOf(id,d),pill=node('span',state);
  pill.className='pill'+(['Abweichung','Planänderung offen'].includes(state)?' alert':'');
  const title=group('tools',node('strong',d.name),pill);
+ if(d.mobile)title.append(node('small','Mobil · '+d.code));
+ if(isDisplay(d.family)){
+  const actions=group('tools',btn('Bearbeiten',()=>openDisplay(id,d)),btn('Löschen',()=>removeDevice(id)));
+  article.append(group('line',title,menu(actions)),node('small',[d.code,models[d.family],roomText(d.room),d.dashboard].filter(Boolean).join(' · ')));
+  if(d.targets?.length)article.append(node('small','Zielräume · '+d.targets.map(roomText).join(', ')));
+  return article
+ }
  const actions=group('tools',btn('Bearbeiten',()=>openEditor(id,d)),btn('Duplizieren',()=>duplicate(d)),btn('Serie',()=>startSeries(d)));
  if(!bound(id)){const del=btn('Löschen',()=>removeDevice(id));del.className='danger';actions.append(del)}
  article.append(group('line',title,menu(actions)),node('small',models[d.family]+' · '+d.category+(tree?'':' · '+roomText(d.room))));
+ if(d.mobile)article.append(node('small','shellies/Mobil/Plug/'+d.code));
  const count=d.profile==='cover'?1:catalog[d.family].outputs;
  for(let i=0;i<count;i++){
   const channel=d.channels?.[i];
@@ -441,7 +540,9 @@ function renderPlanning(){
   for(const row of visible)content.append(deviceRow(row,true));
   floor.append(space)
  }
- if(!floors.size)$('roomlist').append(node('p',Object.keys(plan.rooms).length?'Keine Treffer für diesen Filter.':'Beginne mit „+ Raum“.'));
+ const pending=devices.filter(row=>!row[1].room&&matches(row));
+ if(pending.length)$('roomlist').append(group('space',node('strong','Montageort offen'),...pending.map(row=>deviceRow(row))));
+ if(!pending.length&&!floors.size)$('roomlist').append(node('p',Object.keys(plan.rooms).length?'Keine Treffer für diesen Filter.':'Beginne mit „+ Raum“.'));
  const shown=devices.filter(matches);
  $('positions').replaceChildren(...shown.map(row=>deviceRow(row)));
  if(!shown.length)$('positions').append(node('p',devices.length?'Keine Treffer für diesen Filter.':'Noch keine Geräte geplant.'));
@@ -469,12 +570,12 @@ async function load(restore=false){
 async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope,catalog}=data);released=structuredClone(plan);updatePresets(data);
  $('typeFilter').replaceChildren(new Option('Alle Modelle',''),...Object.entries(models).map(([id,m])=>new Option(m,id)));
  let restored=false;const saved=localStorage.getItem(draftKey());if(restore&&saved){const draft=JSON.parse(saved);if(draft.revision===revision){plan=draft.plan;restored=true}else{notify('Freigabe inzwischen geändert. Gespeicherter Entwurf benötigt Abgleich.');}}
- $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();editClosed();if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!restore||!saved)notify('')}
+ $('site').value=plan.site;for(const k of ['ssid','broker','tls'])$(k).value=plan.network?.[k]||'';$('model').replaceChildren(...Object.entries(models).filter(([k])=>!isDisplay(k)).map(([k,v])=>new Option(v,k)));dirty=restored;resetRoom();render();editClosed();if(restored)notify('Lokalen Entwurf wiederhergestellt.');else if(!restore||!saved)notify('')}
 $('roomForm').onsubmit=guard(async()=>{const key=roomId||'raum-'+newUUID();plan.rooms[key]={name:$('roomName').value.trim(),floor:$('floor').value.trim(),area:$('area').value.trim()};resetRoom();changed();render();deviceFields(channelValues());preview()});$('cancelRoom').onclick=resetRoom;
 $('deviceForm').onsubmit=guard(async()=>{siteFields();const key=position||'geraet-'+newUUID(),draft=structuredClone(plan);draft.devices[key]=candidate();
  const functional=$('rule').value==='functional';
  const result=await singlePreview(draft,key);
- if(functional)draft.devices[key].topic=result.previews[key];
+ if(functional&&!draft.devices[key].mobile)draft.devices[key].topic=result.previews[key];
  plan=draft;editClosed();changed();render()});
 $('cancelDevice').onclick=()=>{edit();$('editor').open=false};$('deviceForm').oninput=preview;
 $('deviceName').oninput=()=>{autoName=false};

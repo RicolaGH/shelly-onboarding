@@ -2,9 +2,9 @@
 
 **Stand 13. Dezember 2026** · Verabschiedeter Plan für Betreiber-Zentrale, Hausplan und Home-Assistant-App.
 
-- [x] 0.5.2 · Betreiber-Zentrale mit einer Anmeldung im Browser. Automatische Tests und Datenübernahme aus 0.5.1 bestanden. Praxistest unter Windows offen.
-- [ ] 0.6.0 · Als Nächstes das Planformat erweitern und Altpläne prüfen. Dann mobile Geräte und Displays in beiden Oberflächen planen.
-- [ ] 0.6.1 · Umzug und Geräteerkennung am Standort prüfen.
+- [x] 0.5.2 · Betreiber-Zentrale mit einer Anmeldung im Browser. Automatische Tests und Datenübernahme aus 0.5.1 bestanden. Vom Betreiber bestätigt.
+- [x] 0.6.0 · Planformat 2, Kompatibilitätsprüfung, mobile Plugs und [Displayplanung](HAUSPLAN.md#mobile-plugs-und-displays). Praxistest am Standort offen.
+- [ ] 0.6.1 · Als Nächstes Umzug und Geräteerkennung am Standort prüfen.
 - [ ] 0.7.0 · Technische Vorgaben und Ausnahmen im Entwurf prüfen.
 - [ ] 0.7.1 · Einstellungen am Pilotgerät anwenden und nachweisen.
 - [ ] 0.8.0 · Geprüfte Displayprofile freigeben.
@@ -20,7 +20,7 @@
 | 0.7.1 | 2PM anwenden, zurücklesen, nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
 | 0.8.0 | Displayeinrichtung und weitere Modellprofile | Je Modell und Firmware nur tatsächlich geprüfte Funktionen freischalten. Manuelle Schritte bleiben im Abnahmeprotokoll sichtbar. |
 
-Die Versionsnummern ab 0.6.0 sind Zielversionen. Die Hardwaretermine bestimmen, wann Schreiben und Abnahme möglich sind. Produktive Geräte bleiben bis zu einem expliziten Einrichtungsauftrag unverändert.
+Die Versionsnummern ab 0.6.1 sind Zielversionen. Die Hardwaretermine bestimmen, wann Schreiben und Abnahme möglich sind. Produktive Geräte bleiben bis zu einem expliziten Einrichtungsauftrag unverändert.
 
 ## 1 · Mobile Geräte
 

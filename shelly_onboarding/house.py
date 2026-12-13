@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from logic import DEVICE_CHANNELS, TOPIC_CATEGORIES, mqtt_topic
 
-from catalog import MODELS
+from catalog import MODELS, DISPLAYS
 
 EMPTY = {"schema": 1, "site": "", "rooms": {}, "devices": {}}
 PLAN = "house/plan.json"
@@ -45,6 +45,10 @@ def channels(device):
 
 
 def effective(plan, device):
+    if device["family"] in DISPLAYS:
+        return {"topic": ""}
+    if device.get("mobile"):
+        device = dict(device, topic="shellies/Mobil/Plug/" + device["code"])
     room = plan["rooms"][device["room"]]
     result = dict(name=device["name"], mqtt_floor=room["floor"], mqtt_room=room["name"],
                   area=room.get("area", ""), category=device["category"], topic_mode="auto",
@@ -60,9 +64,63 @@ def effective(plan, device):
     return result
 
 
+COMPAT = "house/compatibility.json"
+
+
+def validate_position(plan, device, seen):
+    display = device["family"] in DISPLAYS
+    mobile = device.get("mobile") is True
+    if not display and not mobile:
+        require("code" not in device and "mobile" not in device, "Unzulässige Gerätekennung.")
+        return
+    kind = "D" if display else "P"
+    code = device.get("code", "")
+    require(plan["schema"] == 2 and isinstance(code, str) and re.fullmatch(kind + r"[0-9]{2,7}", code),
+            "Ungültige Planposition.")
+    n = int(code[1:])
+    require(0 < n <= plan["numbers"].get(kind, 0) and code == kind + str(n).zfill(2 if display else 3)
+            and code not in seen, "Kennung fehlt oder ist bereits vergeben.")
+    seen.add(code)
+    if mobile:
+        require(device["family"] == "plug" and "topic" not in device, "Mobile Plugs erhalten einen festen automatischen Prefix.")
+
+
+def validate_display(device, rooms):
+    keys(device, ("name", "family", "category", "room", "code", "dashboard", "orientation", "targets", "functions"))
+    require(device["category"] == "Bedienung" and (device["room"] == "" or device["room"] in rooms),
+            "Montageort oder Kategorie des Displays prüfen.")
+    require(device.get("orientation", "") in ("", "portrait", "landscape"), "Ausrichtung prüfen.")
+    require(re.fullmatch(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*|", device.get("dashboard", ""))
+            and len(device.get("dashboard", "")) <= 128, "Nur relativen Dashboard-Pfad ohne Zugangsdaten angeben.")
+    targets = device.get("targets", [])
+    require(isinstance(targets, list) and all(t in rooms for t in targets) and len(targets)==len(set(targets)),
+            "Zielräume prüfen.")
+    functions = device.get("functions", {})
+    keys(functions, ("dashboard", "sensor", "relay", "mqtt"))
+    require(all(v in ("auto", "manual", "unsupported") for v in functions.values()), "Displayfunktionen prüfen.")
+
+
+def validate_transition(old, plan):
+    previous = old.get("numbers", {})
+    require(plan["schema"] >= old["schema"] and all(plan.get("numbers", {}).get(k, 0) >= v
+            for k, v in previous.items()), "Bereits reservierte Kennungen beibehalten.")
+    for key, device in plan["devices"].items():
+        code = device.get("code")
+        if key in old["devices"]:
+            require(code == old["devices"][key].get("code"), "Kennungswechsel erfordert separate Migration.")
+        elif code:
+            require(int(code[1:]) > previous.get(code[0], 0), "Diese Kennung wurde bereits verwendet.")
+
+
 def validate(plan):
-    keys(plan, ("schema", "site", "rooms", "devices", "network"))
-    require(plan.get("schema") == 1, "Unbekannte Hausplan-Version.")
+    allowed = ("schema", "site", "rooms", "devices", "network")
+    if plan.get("schema") == 2:
+        allowed += ("numbers",)
+        numbers = plan.get("numbers")
+        keys(numbers, ("P", "D"))
+        require(all(type(v) is int and 0 <= v <= 9999999 for v in numbers.values()), "Zähler prüfen.")
+    keys(plan, allowed)
+    require(plan.get("schema") in (1, 2), "Unbekannte Hausplan-Version.")
     label(plan["site"])
     network = plan.get("network", {})
     keys(network, ("ssid", "broker", "tls"))
@@ -82,13 +140,17 @@ def validate(plan):
         label(room["floor"])
         if room.get("area"):
             identifier(room["area"])
-    topics = []
+    topics, seen = [], set()
     for key, device in devices.items():
         identifier(key)
-        keys(device, ("name", "family", "room", "category", "profile", "initial_state",
+        label(device["name"])
+        validate_position(plan, device, seen)
+        if device["family"] in DISPLAYS:
+            validate_display(device, rooms)
+            continue
+        keys(device, ("code", "mobile", "name", "family", "room", "category", "profile", "initial_state",
                       "smoke_expiry", "channels", "topic", "led", "full_floor"))
         require(type(device.get("full_floor", False)) is bool, "Ungültiges Etagenformat.")
-        label(device["name"])
         family = device["family"]
         require(family in MODELS and device["room"] in rooms and device["category"] in TOPIC_CATEGORIES,
                 "Unbekanntes Modell, Raum oder Geräteart.")
@@ -120,6 +182,7 @@ def validate(plan):
 
 def snapshot(plan, key):
     device = plan["devices"][key]
+    require(device["family"] not in DISPLAYS, "Displays sind nur zur Planung vorgesehen.")
     areas = {component: plan["rooms"][row["room"]].get("area", "")
              for component, row in zip(channels(device), device.get("channels", []))}
     return dict(device=device, fields=effective(plan, device), areas=areas, network=plan.get("network", {}))

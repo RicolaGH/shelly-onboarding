@@ -16,6 +16,7 @@ from logic import PLUG_UI, SWITCH_PROTECTION, compatible_settings, setting_value
 from logic import mqtt_floor, mqtt_segment, mqtt_topic
 
 import housesync
+from catalog import DISPLAYS
 from house import digest, require, snapshot
 from planner import planner_action
 
@@ -632,6 +633,7 @@ class Assistant:
             return dict(revision=bucket["revision"], positions=housesync.available(self, d["family"]), notice=bucket["notice"])
         if action == "plan-sync":
             await housesync.sync(self)
+            await housesync.announce(self)
             return {"ok": True}
         if action == "plan-bind":
             require(not busy, "Eine Einrichtung läuft bereits.")
@@ -663,6 +665,7 @@ class Assistant:
             else:
                 bucket = housesync.cache(self)
                 target = snapshot(bucket["plan"], job["position"])
+                require(not target["device"].get("mobile"), "Mobile Planänderungen erst mit dem gezielten Standortabgleich anwenden.")
                 require(target["device"]["family"] == job["family"] and target["fields"]["topic"] == job["plan"]["topic"],
                         "Modellwechsel oder Topic-Migration separat durchführen.")
                 require(target["device"].get("profile") == job["plan"].get("profile"), "Betriebsartwechsel eines gebundenen 2PM erfordert separate Migration.")
@@ -774,6 +777,8 @@ class Assistant:
             if self.options.get("house_repo"):
                 plan = housesync.cache(self).get("plan") or {}
                 for other in plan.get("devices", {}):
+                    if plan["devices"][other]["family"] in DISPLAYS:
+                        continue
                     topic = snapshot(plan, other)["fields"]["topic"]
                     require(other == position or not (topic == p["topic"] or topic.startswith(p["topic"] + "/")
                             or p["topic"].startswith(topic + "/")), "MQTT-Prefix ist im Hausplan reserviert.")

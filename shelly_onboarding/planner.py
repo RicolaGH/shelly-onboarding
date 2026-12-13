@@ -2,7 +2,8 @@
 import hmac
 from copy import deepcopy
 from logic import mqtt_segment, mqtt_topic
-from catalog import CATALOG
+from catalog import CATALOG, DISPLAYS
+from house import COMPAT, validate_transition
 import os
 from pathlib import Path
 import aiohttp
@@ -38,24 +39,32 @@ async def planner_action(repo, action, data):
             validate(plan)
         stock, _ = await repo.read(STOCK, {})
         return dict(plan=plan, revision=revision, stock=stock, models=MODELS, catalog=CATALOG, scope=repo.base + ":" + repo.branch,
-                    hashes={k: digest(snapshot(plan, k)) for k in plan["devices"]})
+                    hashes={k: digest(snapshot(plan, k)) for k,d in plan["devices"].items() if d["family"] not in DISPLAYS})
     plan = data["plan"]
     if action == "preview" and data.get("functional"):
         plan = deepcopy(plan)
         for key in data["functional"]:
             device = plan["devices"][key]
+            if device.get("mobile") or device["family"] in DISPLAYS:
+                continue
             require(not device.get("topic"), "Festen MQTT-Prefix zuerst entfernen.")
             device["topic"] = functional_topic(plan, device)
     validate(plan)
     previews = {key: effective(plan, device)["topic"] for key, device in plan["devices"].items()}
     if action == "publish":
+        old, base = await repo.read(PLAN, EMPTY)
+        require(base == data["revision"], "Hausplan wurde geändert. Bitte neu laden.")
+        validate_transition(old, plan)
+        if plan["schema"] == 2:
+            support, _ = await repo.read(COMPAT, {})
+            require(2 in support.get("schemas", []), "Freigabe wartet auf HA-App 0.6.0. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
         stock, _ = await repo.read(STOCK, {})
         for mac, item in stock.items():
             key = item.get("position")
             reserved = item.get("topic")
             if reserved:
                 for pos, topic in previews.items():
-                    if pos in (key, "geraet-" + mac):
+                    if not topic or pos in (key, "geraet-" + mac):
                         continue
                     require(not (topic == reserved or topic.startswith(reserved + "/") or reserved.startswith(topic + "/")),
                             "MQTT-Prefix bereits im Gerätebestand belegt: " + reserved)

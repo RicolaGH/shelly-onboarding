@@ -6,6 +6,8 @@ from time import time
 import aiohttp
 from house import MODELS, Repository, PLAN, STOCK, validate, digest, snapshot, require, channels
 from logic import PLUG_UI
+from catalog import DISPLAYS
+from house import COMPAT
 
 
 def repository(controller):
@@ -78,7 +80,7 @@ async def sync(controller):
             compact = re.sub(r"[^a-z0-9]", "", description)
             aliases = {"prodimmer1pm": "shellyprodm1pm", "prodimmer2pm": "shellyprodm2pm",
                        "2pmgen4": "shelly2pmg4", "plussmoke": "shellyplussmoke"}
-            family = next((f for f in MODELS if f in compact), "")
+            family = next((f for f in MODELS if f not in DISPLAYS and f in compact), "")
             family = family or next((f for name, f in aliases.items() if name in compact), "")
             stock[mac] = dict(name=source["name"], family=family, model=source.get("model"),
                               area=source.get("area"), position="", step="In HA gefunden",
@@ -90,12 +92,27 @@ async def sync(controller):
     controller.save()
 
 
+async def announce(controller):
+    repo = repository(controller)
+    await repo.check()
+    info, rev = await repo.read(COMPAT, {})
+    if not rev:
+        await repo.write(COMPAT, {"schemas": [1, 2], "app": "0.6.0"}, "", "Hausplanformat 2 unterstützen")
+    else:
+        require(2 in info.get("schemas", []), "Kompatibilitätsdatei prüfen.")
+
+
 async def worker(controller):
+    announced = None
     while True:
         if controller.options.get("house_repo"):
             async with controller.lock:
                 try:
                     await sync(controller)
+                    scope = (controller.options.get("house_repo"), controller.options.get("house_branch"))
+                    if scope != announced:
+                        await announce(controller)
+                        announced = scope
                 except (ValueError, KeyError, TypeError, TimeoutError, aiohttp.ClientError) as error:
                     cache(controller)["notice"] = str(error) or "GitHub nicht erreichbar."
         await asyncio.sleep(90)
@@ -105,6 +122,8 @@ def available(controller, family):
     bucket = cache(controller)
     plan = bucket.get("plan")
     scope = controller.options.get("house_repo", "") + ":" + controller.options.get("house_branch", "main")
+    if family in DISPLAYS:
+        return {}
     used = {j.get("position") for j in bucket["stock"].values()}
     used.update(j.get("position") for j in controller.db["jobs"].values() if j.get("house_scope") == scope)
     return {key: snapshot(plan, key) for key, d in (plan or {}).get("devices", {}).items()

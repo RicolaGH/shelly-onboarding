@@ -266,3 +266,85 @@ class House(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError,"Gebundene Position"):
             await planner_action(self.repo,"publish",dict(plan=plan,revision="r1"))
         self.assertEqual(self.repo.writes,0)
+
+
+class PlanningV2(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.repo = FakeRepo()
+        self.plan = deepcopy(SITE)
+        self.plan.update(schema=2, numbers={"P":1,"D":3})
+        self.devices = self.plan["devices"]
+        self.devices["plug1"] = dict(family="plug", room="k", name="Stern", category="Licht",
+                                     mobile=True, code="P001")
+        for i in range(1,4):
+            self.devices["screen"+str(i)] = dict(family="display", room="", name="Display "+str(i),
+                                                code=f"D{i:02d}", category="Bedienung")
+
+    async def publish(self, rev="r1"):
+        return await planner_action(self.repo, "publish", dict(plan=self.plan, revision=rev))
+
+    async def test_capability_and_old_snapshot(self):
+        old = house.digest(house.snapshot(SITE, "fenster"))
+        with self.assertRaisesRegex(ValueError, "HA-App"):
+            await self.publish()
+        self.assertEqual(self.repo.writes, 0)
+        with patch("housesync.repository",return_value=self.repo):
+            await housesync.announce(None)
+            await housesync.announce(None)
+        self.assertEqual(self.repo.writes, 1)
+        await self.publish()
+        loaded = await planner_action(self.repo,"load",{})
+        self.assertEqual(loaded["hashes"]["fenster"],old)
+        self.assertEqual(set(loaded["hashes"]),{"fenster","plug1"})
+        self.assertEqual(len(loaded["plan"]["devices"]),5)
+
+    async def test_mobile_move_and_reuse(self):
+        self.repo.files[house.COMPAT] = ({"schemas":[1,2]}, "c")
+        first = await self.publish()
+        prefix = "shellies/Mobil/Plug/P001"
+        self.assertEqual(first["previews"]["plug1"], prefix)
+        self.devices["plug1"].update(room="w",name="Lampe")
+        move = await self.publish(first["revision"])
+        self.assertEqual(move["previews"]["plug1"], prefix)
+        self.assertEqual(house.snapshot(self.plan,"plug1")["fields"]["area"],"wz")
+        removed = self.devices.pop("plug1")
+        cleared = await self.publish(move["revision"])
+        self.devices["new"] = removed
+        with self.assertRaisesRegex(ValueError,"verwendet"):
+            await self.publish(cleared["revision"])
+        removed["code"]="P002"
+        self.plan["numbers"]["P"]=2
+        await self.publish(cleared["revision"])
+
+    async def test_display_planning(self):
+        screen = self.devices["screen2"]
+        screen.update(family="display_xl",room="k",dashboard="dashboard-home/start",
+                      targets=["k","w"],orientation="landscape",functions={"sensor":"manual"})
+        result = await planner_action(self.repo,"preview",dict(plan=self.plan))
+        self.assertEqual(result["previews"]["screen2"],"")
+        with self.assertRaisesRegex(ValueError,"Planung"):
+            house.snapshot(self.plan,"screen2")
+        for patch_data in (dict(topic="topic"), dict(targets=["missing"]), dict(code="D01"),
+                           dict(dashboard="https://host/?token=secret"),dict(functions={"command":"auto"})):
+            self.devices["screen2"] = dict(screen,**patch_data)
+            with self.assertRaises(ValueError):
+                house.validate(self.plan)
+
+    def test_mobile_collision_and_reassignment(self):
+        old=deepcopy(self.plan)
+        self.plan["numbers"]["P"]=2
+        self.devices["plug1"]["code"]="P002"
+        with self.assertRaises(ValueError):
+            house.validate_transition(old,self.plan)
+        self.devices["fenster"]["topic"]="shellies/Mobil/Plug/P002/test"
+        with self.assertRaisesRegex(ValueError,"belegt"):
+            house.validate(self.plan)
+
+    def test_eleven_legacy_covers(self):
+        rollers={f"r{i}":dict(family="shelly2pmg4",profile="cover",category="Rollo",
+                              room="k",name=f"Rollo_{i}", full_floor=True) for i in range(11)}
+        old=dict(deepcopy(SITE), devices=rollers)
+        expected=[house.digest(house.snapshot(old,k)) for k in rollers]
+        self.devices.update(rollers)
+        house.validate(self.plan)
+        self.assertEqual(expected,[house.digest(house.snapshot(self.plan,k)) for k in rollers])
