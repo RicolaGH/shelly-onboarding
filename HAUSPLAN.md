@@ -1,6 +1,24 @@
-# Hausplan einrichten · 0.7.1
+# Hausplan einrichten · 0.7.2
 
 Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
+
+## Gerätesicherheit
+
+0.7.2 ist für den ersten Test an einem einzelnen, zugänglichen Gerät vorgesehen. Das Update, das Speichern in der Zentrale und die Kopplung ändern keine Gerätepasswörter auf bestehenden Shellys. Nach bestätigtem Import setzen neue Einrichtungsaufträge das Passwort am Ende automatisch, soweit das Gerät die Funktion meldet. Bei unbestätigter Unterstützung bleibt der Auftrag offen. Erst nach erfolgreichem Modell- und Firmwaretest eine Serie einrichten.
+
+### Kopplung je Standort
+
+1. Beide Anwendungen aktualisieren. In der Zentrale die verschlüsselte Sicherung speichern. Je Standort müssen die Zentrale und die HA-App dasselbe private Haus-Repository und denselben Branch verwenden. Zentrale lokal öffnen, HA über einen vertrauenswürdigen Zugang verwenden. Keine Passwörter oder Kopplungsdaten in Screenshots, Tickets oder Chats teilen.
+2. In der Zentrale am Standort **Gerätesicherheit** wählen. Neues Passwort automatisch generieren lassen oder 16 bis 64 druckbare ASCII-Zeichen eingeben. Mit Masterpasswort bestätigen. Die Zentrale speichert es im verschlüsselten Verzeichnis. Den Abgleich kontrollieren und eine neue verschlüsselte Sicherung getrennt vom Masterpasswort aufbewahren. **Passwort anzeigen** gibt es für 30 Sekunden frei. Manuell kopierte Werte verbleiben eventuell in der Zwischenablage.
+3. In der HA-App unter **Hausplan → Gerätesicherheit** den Kopplungscode erzeugen. Innerhalb von zehn Minuten in der Zentrale für denselben Standort **Für HA verschlüsseln** wählen. Code einfügen, Masterpasswort bestätigen und das verschlüsselte Paket zurück in die HA-App kopieren. Nur ein selbst erstelltes Paket importieren. Ein Neustart oder neuer Code beendet die alte Kopplungsanfrage.
+4. **Importieren und aktivieren** bestätigen. Beide Seiten sollten dieselbe Passwortversion zeigen. Der Kopplungscode enthält einen kurzlebigen öffentlichen Schlüssel. Die Übergabe nutzt X25519, HKDF-SHA256 und Fernet. Das Haus-Repository erhält keine Kennwörter oder Kopplungspakete. Die verschlüsselte zentrale Sicherung enthält die Zugangsdaten. Die HA-App speichert lokal einen verschlüsselten Datensatz und einen separaten Schlüssel im App-Datenverzeichnis. Wer beides lesen kann, kann die Daten entschlüsseln. HA-Backups und Administratorzugriff entsprechend schützen.
+5. Mit einem bekannten Gerät den Zugriff testen. **Nur prüfen** ändert das Gerät nicht. Die App prüft die Kennung, den gemeldeten Schutz und die Anmeldung an einer geschützten Lesemethode. Nach einem Verbindungsabbruch erneut prüfen bzw. **Fortsetzen** wählen. Schlafende Rauchmelder müssen ggf. erneut aufgeweckt werden. Aufträge ohne Standortbindung bleiben außerhalb der Passwortverwaltung.
+
+### Passwortwechsel und Wiederherstellung
+
+Vor dem Wechsel eine Sicherung erstellen. In der Zentrale ein neues Passwort speichern, erneut sichern und koppeln. Die Zentrale hält genau einen Vorgänger bereit. In der HA-App unter **Abgeschlossene Einrichtungen → Gerät → Geräteschutz** zuerst prüfen und anschließend je Gerät **Von vorheriger Version wechseln** wählen. Bei einem anderen vorhandenen Passwort ist die manuelle Eingabe über HTTPS und eine ausdrückliche Bestätigung erforderlich. Erst den aktuellen Wechsel abschließen, bevor ein weiterer begonnen wird. Andere Clients mit Geräteanmeldung separat anpassen. Abweichende Zugangsdaten werden bei automatischer Einrichtung nicht überschrieben.
+
+Beim Ausfall der HA-App die Zentrale für eine neue Kopplung nutzen. Bei Verlust der Zentrale das verschlüsselte Verzeichnis mit dem Masterpasswort wiederherstellen. Keine Rücksetzung von Geräten allein wegen eines fehlgeschlagenen Abgleichs. Die [Shelly-Anmeldung](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/) verwendet intern den Benutzer admin. Die lokale Gerätekommunikation läuft über HTTP im vertrauenswürdigen Installationsnetz. Digest ersetzt keine Transportverschlüsselung. MQTT benötigt eigene Zugangsdaten und Rechte.
 
 ## Gerätevorgaben
 
@@ -9,7 +27,7 @@ Ab 0.7.1 gelten die drei Ebenen für vier Gerätetypen. Zuerst Haus-App und Zent
 1. In der Zentrale **Gerätestandards** oder auf der Kundenkarte **Technische Vorgaben** öffnen. Modell wählen und einzelne Felder setzen. Je Ebene und Gerätetyp gibt es einen eigenen Versionsstand.
 2. Im Hausplan **Gerätevorgaben** wählen. Die Vorschau zeigt Änderungen je Modell und Gerät. Die Übernahme umfasst alle gezeigten Modellstände, auch für später ergänzte Geräte. Ausnahmen bleiben erhalten.
 3. Am Gerät **… → Erweitert** öffnen. Eine Ausnahme über **Festlegen** eintragen oder per **Erben** entfernen. Bei **Gerätewert behalten** wird eine übergeordnete Vorgabe für dieses Feld ausgesetzt. Die Freigabe speichert aufgelöste Werte im privaten Standortplan. Format 4 wird benötigt, sobald neue Modellvorgaben hinzukommen.
-4. Die HA-Ansicht liest die freigegebene Kopie ohne Zugriff auf die Kundendatenbank. 0.7.1 schreibt die neuen Vorgaben weder in Geräte noch in die HA-Discovery. Die bisherige Einrichtung bleibt davon getrennt.
+4. Die HA-Ansicht liest die freigegebene Kopie ohne Zugriff auf die Kundendatenbank. 0.7.2 schreibt die neuen Vorgaben weder in Geräte noch in die HA-Discovery. Die bisherige Einrichtung bleibt davon getrennt.
 
 ### Pro Dimmer 1PM und 2PM
 
@@ -21,9 +39,9 @@ Als Sensorname kann der Geräte- oder Raumname geplant werden. Die HA-Meldefrist
 
 ## Rollo-Vorgaben
 
-Die neuen Felder gelten für Shelly 2PM Gen4 im Rollladenprofil. 0.7.1 plant und speichert Sollwerte. Geräteübertragung, Firmwareprüfung und Rücklesen folgen separat. Die bisherigen Geräteeinstellungen und der Einrichtungsstatus bleiben durch reine Änderungen dieser Vorgaben unverändert.
+Die neuen Felder gelten für Shelly 2PM Gen4 im Rollladenprofil. 0.7.2 plant und speichert Sollwerte. Geräteübertragung, Firmwareprüfung und Rücklesen folgen separat. Die bisherigen Geräteeinstellungen und der Einrichtungsstatus bleiben durch reine Änderungen dieser Vorgaben unverändert.
 
-1. Vor dem Update Entwürfe prüfen und sichern. Die HA-App am Standort auf 0.7.1 aktualisieren und **GitHub abgleichen** wählen. Das erweitert die Kompatibilitätsmeldung um Format 4. Zentrale ebenfalls aktualisieren.
+1. Vor dem Update Entwürfe prüfen und sichern. Die HA-App am Standort auf 0.7.2 aktualisieren und **GitHub abgleichen** wählen. Das erweitert die Kompatibilitätsmeldung um Format 4. Zentrale ebenfalls aktualisieren.
 2. In der Zentrale **Gerätestandards** öffnen, gewünschte Felder festlegen und speichern. Bei Bedarf auf der Kundenkarte unter **Technische Vorgaben** abweichende Werte speichern. Neue Projekte in der Zentrale starten mit den aktuellen Vorgaben.
 3. Im bestehenden Hausplan **Gerätevorgaben** öffnen. Betroffene Geräte, Einzelvorgaben und Versionsstände vergleichen. **In Entwurf übernehmen** kopiert die Vorgaben für diesen Standort. Eine spätere Änderung in der Zentrale erfordert erneut eine bewusste Übernahme. Die HA-Ansicht nutzt nur die freigegebene Standortkopie.
 4. Über **… → Erweitert** am Rollo pro Feld wählen. **Erben** nutzt den Kundenwert und sonst den globalen Wert. **Gerätewert behalten** setzt eine übergeordnete Vorgabe aus. **Festlegen** speichert einen eigenen Wert, auch Aus oder eine zulässige Null. Ohne Vorgabe bleibt der Gerätewert erhalten. Zurück auf **Erben** entfernt die Ausnahme. Beim Duplizieren und in Serien bleiben Ausnahmen am ursprünglichen Gerät.
@@ -33,11 +51,11 @@ Die [Shelly Cover-Dokumentation](https://shelly-api-docs.shelly.cloud/gen2/Compo
 
 ## Mobile Plugs und Displays
 
-1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.7.1 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
-2. Zentrale 0.7.1 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
+1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.7.2 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
+2. Zentrale 0.7.2 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
 3. Über **+ Display** die gewünschte Anzahl eintragen. Drei neue Displays im leeren Displaybestand ergeben D01 bis D03. Modell und Montageort können offenbleiben. Unter **Montageort offen** lassen sich die Geräte später einzeln zuordnen. Dashboard-Pfad ohne Host, Token oder Abfrageparameter angeben. Funktionen sind Planungswünsche. Die Stückliste zählt jedes Display einmal. Es gibt keine automatische Bestellung oder Einrichtung.
 4. Die erste Übernahme eines mobilen Plugs oder Displays im Entwurf aktiviert Format 2. Die Freigabe prüft die gespeicherte Unterstützung am Standort. Bei fehlender Bestätigung den Entwurf im Tab offen lassen, die HA-App abgleichen und die Freigabe wiederholen. Keine ältere App mit einem bereits umgestellten Standort verwenden. Die Kompatibilitätsdatei bestätigt den letzten unterstützten Stand und erkennt keinen späteren Downgrade.
-5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.7.1 geplant. Der gezielte Abgleich der HA-Zuordnung folgt separat. Die allgemeine Planaktualisierung ist dafür gesperrt.
+5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.7.2 geplant. Der gezielte Abgleich der HA-Zuordnung folgt separat. Die allgemeine Planaktualisierung ist dafür gesperrt.
 
 ## Standort verbinden
 

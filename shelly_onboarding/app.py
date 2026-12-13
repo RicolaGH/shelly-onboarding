@@ -10,6 +10,8 @@ from time import time
 from urllib.parse import quote, urlsplit
 
 import cover_plan
+import device_access
+import site_secret
 import aiohttp
 from aiohttp import web
 from logic import discovery, extend, local_ip, plan_fields, device_mac, device_family, device_channels, radio
@@ -36,6 +38,7 @@ class Assistant:
     def __init__(self, directory=ROOT):
         self.directory = directory
         self.options = json.loads((directory / "options.json").read_text())
+        self.vault = site_secret.Vault(directory,site_secret.scope(self.options))
         self.path = directory / "onboarding.json"
         self.db = json.loads(self.path.read_text()) if self.path.exists() else {}
         for key in ("jobs", "seen", "ignored", "backups", "mqtt_locations"):
@@ -80,10 +83,21 @@ class Assistant:
         ip = local_ip(ip)
         payload = {"id":1, "method":method, "params":params or {}}
         middlewares = ()
-        if auth and self.options["shelly_admin_password"]:
-            middlewares = (aiohttp.DigestAuthMiddleware("admin", self.options["shelly_admin_password"]),)
+        password = None
+        if isinstance(auth,str):
+            password = auth
+        elif auth is not None and method != "Shelly.GetDeviceInfo":
+            vault = getattr(self, "vault", None)
+            if vault and vault.record:
+                password = vault.record["password"]
+            elif auth:
+                password = self.options.get("shelly_admin_password")
+        if password:
+            middlewares = (aiohttp.DigestAuthMiddleware("admin",password),)
         async with self.http.post(f"http://{ip}/rpc", json=payload, middlewares=middlewares,
                                   allow_redirects=False, timeout=aiohttp.ClientTimeout(total=7)) as r:
+            if r.status == 401:
+                raise device_access.Denied()
             try:
                 data = await r.json(content_type=None)
             except ValueError:
@@ -91,6 +105,8 @@ class Assistant:
                     raise
                 data = {}
             if isinstance(data, dict) and isinstance(data.get("error"), dict):
+                if data["error"].get("code")==401:
+                    raise device_access.Denied()
                 raise ShellyRPCError(method, data["error"].get("code"))
             if r.status != 200:
                 raise ValueError(f"{method}: HTTP {r.status}")
@@ -318,6 +334,12 @@ class Assistant:
         p = job["plan"]
         opt = self.options
         try:
+            if job.get("house_scope"):
+                require(job["house_scope"] == opt.get("house_repo","")+":"+opt.get("house_branch","main"),
+                        "Standort des Auftrags prüfen.")
+            if job["step"] == "Geräteschutz":
+                await self.finish_access(job)
+                return
             if job["step"] == "WLAN":
                 await self.release_radio()
                 radio(await self.call("network/info"), opt["wifi_interface"])
@@ -503,9 +525,9 @@ class Assistant:
                         await self.rpc(ip,"WiFi.SetConfig",{"config":{"ap":{"enable":False}}})
                     job["entities"] = {channel: entity["entity_id"] for channel, entity in registered.items()}
                     job["entity"] = next(iter(job["entities"].values()))
-                    job["completed_at"] = time()
-                    job.pop("progress", None)
-                    self.phase(job,"Fertig")
+                    if job.get("secure_on_finish"):
+                        self.phase(job,"Geräteschutz")
+                    await self.finish_access(job)
                     break
                 else:
                     if smoke:
@@ -513,10 +535,19 @@ class Assistant:
                     raise ValueError("Nicht alle MQTT-Kanäle in HA verfügbar. Discovery-Präfix und ACL prüfen.")
         except Exception as e:
             job.pop("progress", None)
+            if isinstance(e,device_access.Denied):
+                device_access.status(job,"Abweichend")
             job["error"] = str(e) or type(e).__name__
             if job.get("family") == "shellyplussmoke" and job["step"] != "Discovery":
                 job["error"] += " Melder bei Bedarf erneut aufwecken und Fortsetzen wählen."
             self.save()
+
+    async def finish_access(self,job):
+        if job.get("secure_on_finish"):
+            await device_access.secure(self, job, apply=True)
+        job["completed_at"] = time()
+        job.pop("progress",None)
+        self.phase(job,"Fertig")
 
     async def publish_discovery(self, job, info, config):
         p = job["plan"]
@@ -548,6 +579,10 @@ class Assistant:
     async def monitor(self):
         while True:
             for job in list(self.db["jobs"].values()):
+                if job.get("house_scope") and job["house_scope"] != self.options.get("house_repo","")+":"+self.options.get("house_branch","main"):
+                    continue
+                if job.get("security") == "Abweichend":
+                    continue
                 if job["step"]=="Fertig" and job.get("family") != "shellyplussmoke":
                     try:
                         await self.refresh_status(job)
@@ -627,6 +662,23 @@ class Assistant:
     async def action(self, action, d):
         jobs = self.db["jobs"]
         busy = self.task and not self.task.done()
+        if action.startswith("security-"):
+            require(not busy, "Eine Einrichtung läuft bereits.")
+            require(self.vault.site and self.vault.site==site_secret.scope(self.options), "Standort fehlt.")
+            if action=="security-pair":
+                return dict(code=self.vault.begin())
+            if action=="security-import":
+                require(d.get("confirmed") is True,"Import bestätigen.")
+                version=self.vault.accept(d["package"])
+                return dict(version=version)
+            require(action in ("security-check","security-apply"), "Unbekannte Aktion.")
+            job=jobs[d["mac"]]
+            write=action=="security-apply"
+            require(not write or d.get("confirmed") is True, "Änderung bestätigen.")
+            old=self.vault.record.get("previous") if d.get("rotate") is True else d.get("current")
+            require(old is None or (isinstance(old,str) and len(old)<=256), "Bisheriges Passwort prüfen.")
+            await device_access.secure(self,job,apply=write,previous=old)
+            return dict(status=job["security"])
         if action.startswith("house-"):
             return await planner_action(housesync.repository(self), action.removeprefix("house-"), d)
         if action == "plan-options":
@@ -684,7 +736,10 @@ class Assistant:
             self.save()
             return {"ok": True}
         if action=="state":
-            return dict(aps=[a for a in self.aps if a not in self.db["ignored"] and FACTORY.fullmatch(a)[1].lower() not in jobs],
+            vault=getattr(self,"vault",None)
+            return dict(securityVersion=vault.record.get("version",0) if vault else 0,
+                        securityPrevious=bool(vault and vault.record.get("previous")),
+                        securitySite=vault.site if vault else "",aps=[a for a in self.aps if a not in self.db["ignored"] and FACTORY.fullmatch(a)[1].lower() not in jobs],
                         ignored=list(self.db["ignored"]),notice=self.notice,
                         jobs={mac: {key: value for key, value in job.items() if key != "template"} for mac, job in jobs.items()},
                         busy=bool(busy), house=bool(self.options.get("house_repo")), house_notice=housesync.cache(self)["notice"],
@@ -794,6 +849,8 @@ class Assistant:
             job = dict(mac=mac,ip=ip,ap=ap,plan=p,step=step,error="",entity="",family=family)
             if self.options.get("house_repo"):
                 job["house_scope"] = self.options["house_repo"] + ":" + self.options.get("house_branch", "main")
+                if getattr(self,"vault",None) and self.vault.record:
+                    job["secure_on_finish"] = True
             if desired:
                 job.update(position=position, desired=desired, revision=bucket["revision"])
             if template is not None:

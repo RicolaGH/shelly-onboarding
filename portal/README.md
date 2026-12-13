@@ -1,6 +1,6 @@
-# SmartHomeMaster · Service-Zentrale 0.7.1
+# SmartHomeMaster · Service-Zentrale 0.7.2
 
-Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. Sie nutzt den Hausplan 0.7.1 und läuft unabhängig von Home Assistant. Für die Freigabe mobiler Plugs oder Displays ist die Bestätigung der HA-App 0.7.1 am Standort erforderlich.
+Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. Sie nutzt den Hausplan 0.7.2 und läuft unabhängig von Home Assistant. Für die Freigabe mobiler Plugs oder Displays ist die Bestätigung der HA-App 0.7.2 am Standort erforderlich.
 
 **Rechnerwechsel:** Vor dem ersten Start die Anleitung zur Wiederherstellung unten beachten.
 
@@ -16,9 +16,13 @@ Die Betreiber-Zentrale verwaltet mehrere Kunden mit jeweils eigenen Standorten. 
 
 **Gerätestandards** öffnet die Modellauswahl für Shelly 2PM Gen4 im Rollladenprofil, Pro Dimmer 1PM, Pro Dimmer 2PM und Plus Smoke. Jedes Modell hat einen eigenen Versionsstand. Über **Technische Vorgaben** an der Kundenkarte lassen sich einzelne Felder für diesen Kunden überschreiben. Beide Ebenen liegen im verschlüsselten Verzeichnis und werden mit dessen Sicherung abgeglichen. Die Versionsnummer zählt die Änderungen je Ebene. Bereits freigegebene Projekte behalten ihre Kopie. Bei abweichenden Versionsständen erscheint am Standort der Hinweis **Vorgaben prüfen**. Im Hausplan unter **Gerätevorgaben** die Änderungen vergleichen, in den Entwurf übernehmen und nach Prüfung je Haus freigeben. [Anleitung und Grenzen](../HAUSPLAN.md#gerätevorgaben).
 
-## Update von 0.5.1 bis 0.7.0
+## Gerätesicherheit ab 0.7.2
 
-Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Die HA-App ebenfalls auf 0.7.1 aktualisieren und **GitHub abgleichen** wählen. Details zur [Planung mobiler Plugs und Displays](../HAUSPLAN.md#mobile-plugs-und-displays).
+Unter **Kunden & Standorte → Gerätesicherheit** ein Gerätepasswort erzeugen oder eingeben. Jede Anzeige, Änderung und Übergabe erfordert das Masterpasswort. Für die HA-App ausschließlich die Funktion **Für HA verschlüsseln** verwenden. [Kopplung, Wiederherstellung und Wechsel](../HAUSPLAN.md#gerätesicherheit).
+
+## Update von 0.5.1 bis 0.7.1
+
+Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Die HA-App ebenfalls auf 0.7.2 aktualisieren und **GitHub abgleichen** wählen. Details zur [Planung mobiler Plugs und Displays](../HAUSPLAN.md#mobile-plugs-und-displays).
 
 Falls unerwartet die Ersteinrichtung erscheint, **keine neue Datenbank anlegen**. Den im Startfenster angezeigten Pfad, Windows-Benutzer und ggf. `SHM_DATA` prüfen. Bei einem Rechnerwechsel die Wiederherstellung unten verwenden. Sie läuft weiterhin separat über `Wiederherstellen.cmd`.
 
@@ -44,7 +48,7 @@ Bei „Abgleich offen“ zuerst **Verschlüsselte Sicherung speichern**. Die alt
 Die Zentrale behält das lokale Arbeitsverzeichnis. Eine Kopie des verschlüsselten Kundenverzeichnisses kann über ein eigenes privates Repository abgeglichen werden. Die HA-App und die Haus-Repositories bleiben unverändert.
 
 1. Bei einem Update die laufende Zentrale mit Strg+C beenden und die bisherige `kunden.db` separat sichern. Das neue Archiv in einen frischen Ordner entpacken. Auf demselben Rechner `portal/Start.cmd` mit dem bisherigen Masterpasswort starten. Die vorhandenen Daten aus `%USERPROFILE%\.smarthomemaster` bzw. `SHM_DATA` werden weiterverwendet. Bei unerwarteter Ersteinrichtung abbrechen und den Pfad prüfen.
-2. **Verschlüsselte Sicherung speichern** anklicken. Die heruntergeladene Datei separat aufbewahren. Sie enthält Kunden, Standorte und Zugangstokens zu den Haus-Repositories. Für jede Sicherung ist das bisherige Masterpasswort erforderlich.
+2. **Verschlüsselte Sicherung speichern** anklicken. Die heruntergeladene Datei separat aufbewahren. Sie enthält Kunden, Standorte, gespeicherte Shelly-Passwörter einschließlich des letzten Vorgängers und Zugangstokens zu den Haus-Repositories. Für jede Sicherung ist das bisherige Masterpasswort erforderlich.
 3. [Privates Repository anlegen](https://github.com/new), beispielsweise `SmartHomeMaster-Zentrale`, mit README und Branch `main`. Zugriff nur für den Betreiber. Kein Haus- oder Code-Repository dafür verwenden.
 4. [Fine-grained Token erstellen](https://github.com/settings/personal-access-tokens/new). Ausschließlich das zentrale Repository auswählen und **Contents → Read and write** vergeben. Keine Tokens in Git-Dateien oder Chatnachrichten eintragen.
 5. In der Zentrale **GitHub verbinden** wählen, `Eigentümer/SmartHomeMaster-Zentrale`, Branch und Token eingeben. **Verbinden und abgleichen** legt `registry.enc` an. Prüfen, ob **Abgeglichen** und ein aktueller Zeitpunkt angezeigt werden. Das Repository dauerhaft privat halten.

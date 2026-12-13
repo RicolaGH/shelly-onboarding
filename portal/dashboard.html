@@ -30,7 +30,7 @@ dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b
 footer{padding:24px 0;color:#516c66;font-size:13px}
 @media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.7.1</small><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.7.2</small><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <section class="panel" id="startChoice" hidden style="margin:10vh auto;max-width:510px">
 <h1>Willkommen</h1>
@@ -84,6 +84,18 @@ footer{padding:24px 0;color:#516c66;font-size:13px}
 <output class="error"></output><div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Prüfen und speichern</button></div>
 </form></dialog>
 <dialog id="typePicker"><h2 id="typeHeading">Gerätetyp wählen</h2><div id="typeOptions" style="display:grid;gap:12px;margin:18px 0"></div><button class="cancel">Abbrechen</button></dialog>
+<dialog id="access"><form id="siteAccess" autocomplete="off" method="post">
+<h2>Gerätesicherheit</h2><p id="accessSite" class="sub"></p>
+<label>Aktion<select id="secretAction"></select></label>
+<label id="customSecret">Neues Shelly-Passwort<input type="password" id="secretNew" minlength="16" maxlength="64" autocomplete="new-password" placeholder="16 bis 64 ASCII-Zeichen"></label>
+<label id="pairCode">Einmalcode aus der HA-App<input id="secretCode" autocomplete="off" spellcheck="false" placeholder="SHM1.…"></label>
+<small id="accessInfo"></small>
+<label>Masterpasswort der Zentrale<input id="unlockSecret" type="password" required autocomplete="off"></label>
+<div class="actions"><button type="button" class="cancel">Schließen</button><button id="submitSecret" class="primary">Bestätigen</button></div>
+<output class="error"></output>
+<div id="secretResult" hidden><label><span id="secretCaption"></span><input id="secretValue" readonly autocomplete="off" spellcheck="false"></label>
+<button type="button" id="copySecret">Kopieren</button><small id="copyNotice"></small></div>
+</form></dialog>
 <!--cover-editor-->
 <script>
 'use strict';
@@ -114,6 +126,56 @@ function edit(form,values,save){
  const version=data.sync.version;
  $('syncFeedback').textContent='';
  submit(form,async v=>{await save({...v,version});dialog.close();await refresh()});dialog.showModal()
+}
+function siteAccess(key){
+ const site=data.sites[key],version=data.sync.version,has=!!site.secretVersion;
+ const dlg=$('access'),form=$('siteAccess'),action=$('secretAction'),out=form.querySelector('output');
+ let timeout,run=0;
+ function clear(){clearTimeout(timeout);$('secretValue').value='';$('secretResult').hidden=true;$('copyNotice').textContent='';out.textContent=''}
+ function update(){
+  clear();$('unlockSecret').value='';$('secretNew').value='';$('secretCode').value='';
+  const v=action.value;
+  $('secretNew').required=v==='manual';$('customSecret').hidden=v!=='manual';
+  $('secretCode').required=v==='transfer';$('pairCode').hidden=v!=='transfer';
+  $('accessInfo').textContent=v==='transfer'?'In der HA-App unter Gerätesicherheit den Kopplungscode erzeugen. Das Paket anschließend dort einfügen.':
+    ['manual','generate'].includes(v)?'Speichert nur in der Zentrale. Vor der Kopplung eine verschlüsselte Sicherung erstellen.':'Anzeige für 30 Sekunden. Kopierte Werte bleiben gegebenenfalls in der Zwischenablage.'
+ }
+ $('accessSite').textContent=data.customers[site.customer].name+' · '+site.name+' · '+(has?'Passwort V'+site.secretVersion:'Noch kein Passwort');
+ action.replaceChildren();
+ if(has)action.append(new Option('Für HA verschlüsseln','transfer'),new Option('Passwort anzeigen','password'));
+ if(site.secretVersion>1)action.append(new Option('Vorheriges Passwort anzeigen','previous'));
+ action.append(new Option('Neues Passwort generieren','generate'),new Option('Eigenes Passwort festlegen','manual'));
+ action.onchange=update;update();
+ dlg.onclose=()=>{run++;clear();form.reset()};
+ $('copySecret').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('secretValue').value);$('copyNotice').textContent=' Kopiert.'}
+  catch{$('secretValue').select();$('copyNotice').textContent=' Mit Strg+C kopieren.'}
+ };
+ submit(form,async()=>{
+  clear();const n=++run,mode=action.value,save=['manual','generate'].includes(mode);
+  const input={site:key,operation:save?'save':mode,version,master:$('unlockSecret').value};
+  $('unlockSecret').value='';
+  if(save&&has){
+   if(!confirm('Passwort für '+site.name+' ersetzen? Erst nach Abschluss des vorigen Wechsels fortfahren. Nur der letzte Vorgänger bleibt abrufbar.'))return;
+   input.replace=true
+  }
+  if(mode==='manual'){input.password=$('secretNew').value;$('secretNew').value=''}
+  if(mode==='transfer')input.code=$('secretCode').value.trim();
+  action.disabled=true;
+  try{
+   const result=await api('/api/site-password',input);
+   if(result.saved){
+    dlg.close();await refresh();
+    $('syncFeedback').textContent=result.sync.dirty||result.sync.error?'Passwort lokal gespeichert. Abgleich prüfen.':'Passwort gespeichert. Verschlüsselte Sicherung speichern, dann mit HA koppeln.';
+    return
+   }
+   if(!dlg.open||n!==run)return;
+   $('secretCaption').textContent=result.package?'Verschlüsseltes Paket für die HA-App':'Shelly-Gerätepasswort';
+   $('secretValue').value=result.package||result.password;$('secretResult').hidden=false;
+   timeout=setTimeout(clear,result.package?120000:30000)
+  }finally{action.disabled=false}
+ });
+ dlg.showModal()
 }
 function standards(customer='',family=''){
  if(!family){
@@ -224,7 +286,7 @@ function render(){
    label.append(element('strong',s.name),element('small',s.repo+' · '+s.branch));
    state.id='status-'+key;showStats(state,stats[key]);
    const open=element('a','Hausplan öffnen →','open');open.href='/sites/'+key+'/';
-   links.append(button('Verbindung',()=>site(id,key)),open);line.append(label,state,links);card.append(line)
+   links.append(button('Gerätesicherheit'+(s.secretVersion?' · V'+s.secretVersion:''),()=>siteAccess(key)),button('Verbindung',()=>site(id,key)),open);line.append(label,state,links);card.append(line)
   }
   list.append(card)
  }

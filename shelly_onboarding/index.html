@@ -58,8 +58,16 @@ fieldset{border:0;margin:0;padding:0}
 .undo-list button{flex:none}
 code{font-size:.86em;overflow-wrap:anywhere}
 </style><main><h1>Shelly Onboarding</h1><p id="msg" role="alert"></p>
-<section id="housePanel" hidden><h2>Hausplan</h2><a href="planner?v=0.7.1">Haus und Geräte planen</a>
+<section id="housePanel" hidden><h2>Hausplan</h2><a href="planner?v=0.7.2">Haus und Geräte planen</a>
 <button id="syncHouse">GitHub abgleichen</button><button id="houseIP">Aus Hausplan über Ziel-IP einrichten</button>
+<details><summary id="securityHead">Gerätesicherheit</summary>
+<p>Passwort der Zentrale für diesen Standort verschlüsselt übernehmen. Nur über einen vertrauenswürdigen HA-Zugang koppeln. Die Kopplung aktiviert den Passwortschutz für neue Aufträge.</p>
+<button id="pairStart">Kopplungscode erzeugen</button>
+<div id="pairResult" hidden><label>Kopplungscode<input id="pairOutput" readonly spellcheck="false"></label>
+<button id="pairCopy">Code kopieren</button>
+<label>Verschlüsseltes Paket aus der Zentrale<input id="pairPackage" autocomplete="off" spellcheck="false"></label>
+<button id="pairFinish">Importieren und aktivieren</button></div>
+<output id="pairNote" role="status"></output></details>
 <output id="syncNote"></output><details><summary>Geplante Geräte prüfen</summary><div id="boundJobs"></div></details></section>
 <section id="houseWizard" hidden><h2>Aus Hausplan einrichten</h2><p id="houseSource"></p><div id="houseAddress" class="grid"><label>Ziel-IP<input id="planIP"></label><label>MAC laut Gerät<input id="planMAC"></label></div><button id="houseFind">Passende Positionen laden</button><label>Freie Planposition<select id="choosePosition"></select></label><p id="planSummary"></p><button id="houseStart" disabled>Zuordnen und einrichten</button><button id="houseCancel">Abbrechen</button></section>
 <section><h2>Neue Shellys</h2><p id="repeatNotice" hidden></p><button id="cancelRepeat" hidden>Serieneinrichtung beenden</button><div id="aps"></div><button id="scan">WLAN durchsuchen</button><button id="manual">Über Ziel-IP einrichten</button><div id="ignored"></div><small id="notice"></small></section>
@@ -469,11 +477,45 @@ const expandedJobs=new Set();
 $('jobSearch').oninput=()=>{visibleJobs=HISTORY_PAGE_SIZE;renderHistory()};
 $('showMore').onclick=()=>{visibleJobs+=HISTORY_PAGE_SIZE;renderHistory()};
 
+$('pairStart').onclick=guard(async()=>{
+ const r=await api('security-pair');$('pairOutput').value=r.code;$('pairResult').hidden=false;
+ $('pairPackage').value='';$('pairNote').textContent='Code für zehn Minuten gültig. In der Zentrale am Standort „Gerätesicherheit“ öffnen.'
+});
+$('pairCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('pairOutput').value);$('pairNote').textContent='Code kopiert.'}
+ catch{$('pairOutput').select();$('pairNote').textContent='Mit Strg+C kopieren.'}
+};
+$('pairFinish').onclick=guard(async()=>{
+ if(!confirm('Standortpasswort für '+state.securitySite+' importieren? Neue Einrichtungen setzen es nach Abschluss automatisch. Bestehende Geräte bleiben unverändert.'))return;
+ const result=await api('security-import',{package:$('pairPackage').value.trim(),confirmed:true});
+ $('pairOutput').value=$('pairPackage').value='';$('pairResult').hidden=true;
+ $('pairNote').textContent='Standortpasswort V'+result.version+' importiert.';await refresh()
+});
+function securityControls(row,job){
+ if(!state.securityVersion||!job.house_scope)return;
+ const box=element('details',''),old=job.security_version&&job.security_version!==state.securityVersion;
+ const status=old&&job.security==='Geschützt'?'Wechsel offen':job.security||'Ungeprüft';
+ box.append(element('summary','Geräteschutz · '+status+(job.security_version?' · V'+job.security_version:'')));
+ if(job.security_checked)box.append(element('small','Letzte Prüfung '+new Date(job.security_checked*1000).toLocaleString('de-DE')));
+ const current=element('input','');current.type='password';current.autocomplete='off';current.placeholder='Bisheriges Gerätepasswort bei Abweichung';
+ const control=(name,apply,rotate=false)=>button(name,async()=>{
+  if(apply&&!confirm('Standortpasswort V'+state.securityVersion+' für '+job.plan.name+' ('+job.mac+') setzen? Bestehende Zugänge anderer Anwendungen ggf. anpassen.'))return;
+  if(current.value&&!window.isSecureContext)throw Error('Für die Eingabe eines abweichenden Passworts HA über HTTPS öffnen.');
+  const body={mac:job.mac,confirmed:apply,rotate};
+  if(apply&&!rotate&&current.value)body.current=current.value;
+  current.value='';
+  try{await api(apply?'security-apply':'security-check',body)}finally{await refresh()}
+ });
+ box.append(control('Nur prüfen',false),current,control('Standortpasswort setzen',true));
+ if(state.securityPrevious)box.append(control('Von vorheriger Version wechseln',true,true));
+ box.ontoggle=()=>{if(!box.open)current.value=''};
+ row.append(box)
+}
 function renderHistory(){
     const finished=Object.values(state.jobs).reverse().filter(job=>job.step==='Fertig');
     const query=$('jobSearch').value.trim().toLowerCase();
     const matches=finished.filter(job=>[job.plan.name,job.ip,...Object.values(job.entities||{primary:job.entity})].some(value=>value?.toLowerCase().includes(query)));
-    const signature=JSON.stringify([finished.length,matches.slice(0,visibleJobs),matches.length,state.backups,query]);
+    const signature=JSON.stringify([state.securityVersion,finished.length,matches.slice(0,visibleJobs),matches.length,state.backups,query]);
     if(signature===renderedJobs)return;
     renderedJobs=signature;
     $('history').hidden=!finished.length;
@@ -508,6 +550,7 @@ function renderHistory(){
             ['Aus der Vorlage ausgelassen',job.template_skipped]
         ]);
         body.append(meta,report,button('Label und Automationen …',()=>finish(job)),button('Weiteres Gerät im selben Raum',()=>repeatFrom(job)));
+        securityControls(body,job);
         const backups=backupsByDevice.get(job.mac);
         if(backups?.length){
             const undo=element('details',''), list=element('ul','');
@@ -533,8 +576,12 @@ function renderHistory(){
     $('showMore').textContent='Mehr anzeigen ('+Math.max(0,remaining)+')';
 }
 
+let activeView;
 function renderActive(){
     const active=Object.values(state.jobs).reverse().filter(job=>job.step!=='Fertig');
+    const signature=JSON.stringify([active,state.securityVersion,state.busy]);
+    if(activeView===signature)return;
+    activeView=signature;
     const container=$('active');
     container.replaceChildren();
     if(!active.length)return;
@@ -547,6 +594,7 @@ function renderActive(){
             error.className='warning';
             row.append(error);
         }
+        if(!state.busy&&job.ip)securityControls(row,job);
         if(!state.busy)row.append(button('Fortsetzen',async()=>{
             const ip=prompt('Optional neue Ziel-IP eingeben. Leer = gespeicherten Schritt wiederholen.',job.ip||'');
             if(ip!==null){await api('resume',{mac:job.mac,ip});await refresh()}
@@ -608,6 +656,7 @@ async function refresh(){
     loading=true;
     try{
         state=await api('state');
+        $('securityHead').textContent='Gerätesicherheit · '+(state.securityVersion?'Standortpasswort V'+state.securityVersion:'Nicht gekoppelt');
         renderHouse();
         $('notice').textContent=state.notice;
         renderAccessPoints();

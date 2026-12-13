@@ -181,3 +181,52 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(own["shellyprodm1pm"]["global"]["version"],0)
         self.assertEqual(other["shellyplussmoke"]["global"]["fields"],{"ha_expiry":72})
         self.assertFalse(Fake.store)
+
+    async def test_password_handoff_and_reauthentication(self):
+        import site_secret
+        await self.login()
+        a,c = await self.add("A","test/a")
+        b,_ = await self.add("B","test/b")
+        state = await self.post("/api/list")
+        site=a.split("/")[2]
+        route="/api/site-password"
+        req=dict(site=site,master=PW,version=state["sync"]["version"])
+        saved=await self.post(route,dict(req,operation="save"))
+        req["version"]=saved["sync"]["version"]
+        value=(await self.post(route,dict(req,operation="password")))["password"]
+        self.assertNotIn(value, str(await self.post("/api/list")))
+        self.assertNotIn(value, str(await self.post(a+"api/house-load")))
+        self.assertNotIn(value.encode(), self.path.read_bytes())
+        await self.post(route,dict(req,operation="save",password="test-replacement-password"),400)
+        await self.post(route,dict(req,site=b.split("/")[2],operation="save",password=value),400)
+        vault=site_secret.Vault(self.path.parent,"test/a:main")
+        package=(await self.post(route,dict(req,operation="transfer",code=vault.begin())))["package"]
+        self.assertNotIn(value,package)
+        self.assertEqual(vault.accept(package),1)
+        self.assertEqual(vault.record["password"],value)
+        self.assertFalse(Fake.store)
+        await self.post(route,dict(req,operation="password",master="wrong-password"),400)
+        await self.post(route,dict(req,operation="password"),429)
+
+    async def test_password_survives_backup_and_rotation(self):
+        from registry_sync import restore
+        await self.login()
+        a,c=await self.add("A","test/a")
+        state = await self.post("/api/list")
+        site=a.split("/")[2]
+        route="/api/site-password"
+        req=dict(site=site,master=PW,version=state["sync"]["version"])
+        for n in (1,2):
+            saved=await self.post(route,dict(req,operation="save",replace=n==2,
+                                              password=f"test-site-password-{n}"))
+            req["version"]=saved["sync"]["version"]
+        blob=await (await self.client.post("/api/backup",headers=self.headers,json={})).read()
+        self.assertNotIn(b"test-site-password",blob)
+        path=self.path.parent/"recovered.db"
+        restore(path,PW,blob)
+        db=Directory(path,PW)
+        try:
+            self.assertEqual(db.read()["shellyVault"][site],
+                             dict(version=2,password="test-site-password-2",previous="test-site-password-1"))
+        finally:
+            db.db.close()

@@ -1,3 +1,7 @@
+## Gerätesicherheit in 0.7.2
+
+Optional das Standortpasswort über **Hausplan → Gerätesicherheit** mit der Zentrale koppeln. Nach Import verwenden neue Einrichtungsaufträge das Standortpasswort. Bestehende Geräte zuerst einzeln prüfen. Das bisherige Feld shelly_admin_password dient ohne Standortkopplung zum Lesen geschützter Vorlagen. [Schrittweise Anleitung und Sicherheitshinweise](https://github.com/RicolaGH/shelly-onboarding/blob/main/HAUSPLAN.md#gerätesicherheit).
+
 ## Hausplan (0.3.0)
 
 Optional ein privates Standort-Repository über house_repo, house_branch und house_token verbinden. [Einrichtung, Onlineplaner und Synchronisation](https://github.com/RicolaGH/shelly-onboarding/blob/main/HAUSPLAN.md).

@@ -97,7 +97,7 @@ async def announce(controller):
     await repo.check()
     info, rev = await repo.read(COMPAT, {})
     if not rev or info.get("schemas") in ([1, 2], [1, 2, 3]):
-        await repo.write(COMPAT, {"schemas": [1, 2, 3, 4], "app": "0.7.1"}, rev, "Hausplanformat 4 unterstützen")
+        await repo.write(COMPAT, {"schemas": [1, 2, 3, 4], "app": "0.7.2"}, rev, "Hausplanformat 4 unterstützen")
     else:
         require(4 in info.get("schemas", []), "Kompatibilitätsdatei prüfen.")
 

@@ -65,7 +65,7 @@ async def planner_action(repo, action, data):
                 plan["technicalValues"] = cover_plan.resolve_extra(plan)
         if plan["schema"] >= 2:
             support, _ = await repo.read(COMPAT, {})
-            require(plan["schema"] in support.get("schemas", []), "Freigabe wartet auf HA-App 0.7.1. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
+            require(plan["schema"] in support.get("schemas", []), "Freigabe wartet auf HA-App 0.7.2. App aktualisieren und Standort synchronisieren. Entwurf bleibt erhalten.")
         stock, _ = await repo.read(STOCK, {})
         for mac, item in stock.items():
             key = item.get("position")

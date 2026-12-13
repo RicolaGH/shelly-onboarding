@@ -7,7 +7,7 @@
 - [ ] Hardwaretest aus 0.6.1 · Umzug und Geräteerkennung bei verfügbarem Standortzugriff nachholen.
 - [x] 0.7.0 · [Rollo-Vorgaben](HAUSPLAN.md#rollo-vorgaben) mit drei Ebenen und Auswirkungsanalyse. Vererbung und Rückkehr zum Kundenwert im Hausplan bestätigt.
 - [x] 0.7.1 · [Gerätevorgaben](HAUSPLAN.md#gerätevorgaben) auf Pro Dimmer 1PM, Pro Dimmer 2PM und Plus Smoke erweitern. Praxistest der neuen Modelle offen.
-- [ ] 0.7.2 · Ein einsehbares Shelly-Gerätepasswort je Standort, lokaler Zugriff und Wiederherstellung.
+- [x] 0.7.2 · [Standortpasswort und Kopplung](HAUSPLAN.md#gerätesicherheit), lokaler Zugriff und Wiederherstellung. Hardwareabnahme je Modell und Firmware offen.
 - [ ] 0.7.3 · Versionierter Gerätekatalog für die vier Modellprofile.
 - [ ] 0.7.4 · Änderungen der Gerätefähigkeiten nach Firmwarewechsel erkennen.
 - [ ] 0.7.5 · Fähigkeiten und Firmware prüfen, Soll-Ist-Vergleich, Sicherung, gezielte Anwendung und Rücklesen je Gerät. Modellweise mit Hardware abnehmen.
@@ -114,11 +114,11 @@ Die maximale Fahrtzeit ist der passende Parameter im Rollladenprofil. Ein Auto-O
 
 Mit elf geplanten 2PM arbeiten. Zuerst eine Ausnahme für einen Antrieb hinterlegen. Einen Kundenwert für dasselbe Feld ändern. Bei zehn erbenden Geräten muss die Vorschau den neuen Wert zeigen, beim elften den bisherigen Einzelwert. Anschließend die Ausnahme zurücknehmen und elf übereinstimmende Werte prüfen. Keine echte Fahrt aus diesem Softwaretest auslösen. Vor einer Serienübernahme einen Antrieb vor Ort mit dokumentierter Geräte- und Firmwarekennung prüfen.
 
-## 5 · Gerätepasswort je Standort (Ziel 0.7.2)
+## 5 · Gerätepasswort je Standort (0.7.2)
 
 **Entscheidung.** Alle kompatiblen Shellys eines Standorts teilen ein eigenes Passwort. Mehrere Häuser desselben Kunden erhalten getrennte Zugangsdaten. Das Formular zeigt nur das Passwortfeld. Bei der [Shelly-RPC-Authentifizierung](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/) verwendet der Adapter intern den fest vorgegebenen Benutzer `admin`. WLAN, MQTT und das Masterpasswort der Zentrale bleiben getrennt.
 
-**Geplanter Bedienweg.** Zentrale → Kunde → Standort → Gerätesicherheit. Passwort erzeugen oder eingeben, standardmäßig verbergen, nach erneuter Masterpasswortprüfung kurz anzeigen. Verschlüsselte Speicherung mit Standortbindung und unabhängig von HA wiederherstellbarer Sicherung. Die HA-App erhält nur das Geheimnis ihres eigenen Standorts über einen geschützten Übergabeweg. Keine Zugangsdaten oder abgeleiteten Anmeldewerte in Hausplan, Gerätebestand, URLs oder Protokollen. Übergabe und Wiederherstellung vor dem ersten Schreibzugriff testen.
+**Bedienweg.** Zentrale → Kunde → Standort → Gerätesicherheit. Passwort erzeugen oder eingeben, standardmäßig verbergen, nach erneuter Masterpasswortprüfung kurz anzeigen. Verschlüsselte Speicherung mit Standortbindung und unabhängig von HA wiederherstellbarer Sicherung. Die HA-App erhält nur das Geheimnis ihres eigenen Standorts über einen geschützten Übergabeweg. Keine Zugangsdaten oder abgeleiteten Anmeldewerte in Hausplan, Gerätebestand, URLs oder Protokollen. Übergabe und Wiederherstellung vor dem ersten Schreibzugriff testen.
 
 **Inbetriebnahme.** Identität, Modell, Firmware und vorhandenen Schutz vorab prüfen. Nach Firmware-, Netzwerk-, MQTT- und Geräteeinrichtung das gesicherte Passwort setzen und mit einer neuen Sitzung eine geschützte Leseoperation prüfen. Erst dann als bestätigt markieren. Bei bereits aktivem Schutz zuerst anmelden. Abweichende Bestandszugänge nur nach ausdrücklicher Freigabe umstellen. Auch spätere Diagnose, Updates und Wiederaufnahme müssen die Anmeldung unterstützen.
 

@@ -1,4 +1,4 @@
-"""SmartHomeMaster 0.7.1. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.7.2. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
 import http.client
@@ -25,6 +25,7 @@ from house import Repository, require, validate, label
 from planner import planner_action
 from catalog import MODELS
 import cover_plan
+import site_secret
 from registry_store import Directory, clean
 from registry_sync import GitHubRegistry, Sync, credentials, restore, separate
 
@@ -275,7 +276,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         page = cover_plan.page(ROOT / "dashboard.html")
         if request.path == "/login" and path is not None and not path.exists():
             page = page.replace('data-mode="login"', 'data-mode="restore"' if secure else 'data-mode="setup"')
-        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.7.1"})
+        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.7.2"})
 
     async def listing(request):
         authorize(request[PRINCIPAL], "directory")
@@ -283,7 +284,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         return web.json_response(dict(technicalFields=cover_plan.MODELS, models=MODELS,
                     profileSets={k:data.get(cover_plan.bucket(k),{}) for k in cover_plan.MODELS},
                     coverFields=cover_plan.FIELDS, profiles=data.get("coverProfiles", {}), sync=sync.status(), customers=data["customers"], sites={
-            k:{f:v[f] for f in ("name","customer","repo","branch")} for k,v in data["sites"].items()}))
+            k:dict(**{f:v[f] for f in ("name","customer","repo","branch")},secretVersion=data.get("shellyVault",{}).get(k,{}).get("version",0)) for k,v in data["sites"].items()}))
 
     async def save_customer(request):
         authorize(request[PRINCIPAL], "manage")
@@ -327,6 +328,41 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         return dict(templates=directory.read().get("templates", {}),
                     templateVersion=state["version"], templatePending=bool(state["dirty"] or state["error"]))
 
+    next_unlock = 0
+
+    async def site_password(request):
+        nonlocal next_unlock
+        authorize(request[PRINCIPAL], "manage")
+        body = request[BODY]
+        async with sync_lock:
+            now = time.monotonic()
+            if now < next_unlock:
+                return web.json_response({"error":"Bitte kurz warten."},status=429)
+            next_unlock = now + 3
+            master = body.pop("master", None)
+            require(isinstance(master,str) and await asyncio.to_thread(directory.authenticate,master),
+                    "Masterpasswort prüfen.")
+            next_unlock = 0
+            key, op = body["site"],body["operation"]
+            data = directory.read()
+            require(key in data["sites"], "Standort unbekannt.")
+            record = data.get("shellyVault",{}).get(key)
+            require(body.get("version")==sync.status()["version"], "Verzeichnis geändert. Liste aktualisieren.")
+            if op=="save":
+                value = body.get("password") or secrets.token_urlsafe(18)
+                require(value != master, "Separates Gerätepasswort wählen.")
+                directory.update(lambda state: site_secret.change(state,key,value,body.get("replace")))
+                await reconcile()
+                return web.json_response(dict(saved=True, sync=sync.status()))
+            require(record, "Zuerst ein Passwort speichern.")
+            if op=="transfer":
+                state=sync.status()
+                require(not state["dirty"] and not state["error"], "Zuerst Kundenverzeichnis abgleichen.")
+                return web.json_response(dict(package=site_secret.seal(body["code"],
+                        site_secret.scope(data["sites"][key]),record)))
+            require(op in ("password","previous") and op in record,"Kein entsprechender Eintrag.")
+            return web.json_response(dict(password=record[op]))
+
     async def standards(request):
         authorize(request[PRINCIPAL], "manage")
         body = request[BODY]
@@ -359,7 +395,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
             page = cover_plan.page(HA / "planner.html")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.7.1", "Zentrale 0.7.1 · Hausplan 0.7.1")
+            page = page.replace("Version 0.7.2", "Zentrale 0.7.2 · Hausplan 0.7.2")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -388,6 +424,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
     app.router.add_post("/api/list", listing)
     app.router.add_post("/api/template", template)
     app.router.add_post("/api/standards", standards)
+    app.router.add_post("/api/site-password", site_password)
     app.router.add_post("/api/connect", sync_action)
     app.router.add_post("/api/sync", sync_action)
     app.router.add_post("/api/backup", backup)
@@ -426,7 +463,7 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.7.1 ·", file)
+    print("SmartHomeMaster 0.7.2 ·", file)
     if sys.argv[1:] == ["--restore"]:
         asyncio.run(recover(file))
         return
@@ -458,7 +495,7 @@ def running_local():
     try:
         conn.request("GET", "/login")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.7.1"
+        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.7.2"
     except (OSError, http.client.HTTPException):
         return False
     finally:
