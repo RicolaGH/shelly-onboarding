@@ -30,12 +30,19 @@ dialog,#login{width:min(450px,94vw);padding:26px}dialog::backdrop{background:#0b
 footer{padding:24px 0;color:#516c66;font-size:13px}
 @media(max-width:720px){.site{grid-template-columns:1fr}main,header>div{padding:0 14px}article{padding:16px}header small{display:none}.row{margin-top:20px}}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.5.1</small><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15v13H3Z" fill="none" stroke="#90dfc4" stroke-width="2.5"/><path d="M11 28V17h10v11" fill="none" stroke="white" stroke-width="2.5"/></svg><strong>SmartHomeMaster</strong><small>Service · 0.5.2</small><button id="logout" hidden>Abmelden</button></div></header>
 <main>
-<form class="panel" id="login" hidden>
+<section class="panel" id="startChoice" hidden style="margin:10vh auto;max-width:510px">
+<h1>Willkommen</h1>
+<p style="margin:16px 0">Hier wurde kein Kundenverzeichnis gefunden. Hast du schon eine Sicherung?</p>
+<div class="actions"><button id="recover" class="primary">Sicherung wiederherstellen</button>
+<button id="newVault">Neu einrichten</button></div>
+<p id="howRestore" hidden style="margin-top:16px">Beende den Dienst im Startfenster mit Strg+C. Starte im Ordner portal die Datei Wiederherstellen.cmd und wähle GitHub oder die lokale Sicherungsdatei. Öffne anschließend Start.cmd.</p></section>
+<form class="panel" id="login" data-mode="login" method="post" hidden>
 <h1>Anmelden</h1><p class="sub">Kundenverwaltung für den Betreiber</p>
 <label>Masterpasswort<input name="password" type="password" autocomplete="current-password" required></label>
-<button class="primary">Anmelden</button><output class="error"></output>
+<label id="confirmLabel" hidden>Masterpasswort wiederholen<input name="confirm" type="password" autocomplete="new-password" disabled></label>
+<button class="primary">Anmelden</button><output class="error" role="status"></output>
 </form>
 <section id="dashboard" hidden>
 <div class="row"><div><h1>Kunden &amp; Standorte</h1><p class="sub" id="count"></p></div><button class="primary" id="add">+ Kunde anlegen</button></div>
@@ -208,7 +215,28 @@ async function refresh(force=false){
 }
 for(const cancel of document.querySelectorAll('.cancel'))cancel.onclick=()=>cancel.closest('dialog').close();
 if(location.pathname==='/login'){
- $('login').hidden=false;submit($('login'),async v=>{await api('/api/login',v);location.replace('/')})
+ const form=$('login'),first=form.dataset.mode==='setup',remote=form.dataset.mode==='restore';
+ const action=form.querySelector('button');
+ if(first||remote){
+  $('startChoice').hidden=false;
+  $('recover').onclick=()=>{$('howRestore').hidden=false};
+  $('newVault').hidden=remote;
+  if(remote)$('startChoice').textContent='Bitte das Kundenverzeichnis zuerst lokal auf dem Server einrichten oder wiederherstellen.';
+  $('newVault').onclick=()=>{
+   $('startChoice').hidden=true;form.hidden=false;
+   form.querySelector('h1').textContent='Verzeichnis einrichten';
+   form.querySelector('p').textContent='Wähle mindestens 16 Zeichen und bewahre das Passwort getrennt von deiner Sicherung auf.';
+   $('confirmLabel').hidden=false;
+   form.elements.confirm.disabled=false;form.elements.confirm.required=true;
+   form.elements.password.autocomplete='new-password';form.elements.password.minLength=16;
+   action.textContent='Einrichten und öffnen';form.elements.password.focus()
+  }
+ }else{form.hidden=false;form.elements.password.focus()}
+ submit(form,async v=>{
+  const label=action.textContent;action.textContent='Verzeichnis wird geöffnet …';
+  try{await api('/api/login',{...v,initialize:first});location.replace('/')}
+  finally{form.reset();action.textContent=label}
+ })
 }else{
  $('logout').hidden=$('dashboard').hidden=false;
  $('logout').onclick=async()=>{await api('/api/logout');sessionStorage.clear();location.replace('/login')};

@@ -1,6 +1,10 @@
-"""SmartHomeMaster 0.5.1. Operator-only client for independent private site repositories."""
+"""SmartHomeMaster 0.5.2. Operator-only client for independent private site repositories."""
 import asyncio
 import getpass
+import http.client
+import socket
+import sqlite3
+import contextlib
 import html
 import os
 from pathlib import Path
@@ -85,7 +89,29 @@ def summary(state):
 
 
 def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegistry):
-    sync = Sync(directory)
+    # A running service receives a path. Tests may supply an externally owned directory.
+    path = directory if isinstance(directory, Path) else None
+    if path is not None:
+        directory = None
+    sync = Sync(directory) if directory is not None else None
+    active = 0
+
+    def expire():
+        nonlocal directory, sync
+        now = time.monotonic()
+        for key in list(sessions):
+            if sessions[key] <= now:
+                sessions.pop(key)
+        if path is not None and not sessions and not active and directory is not None:
+            directory.db.close()
+            directory = sync = None
+            summaries.clear()
+
+    async def sweep():
+        while True:
+            await asyncio.sleep(5)
+            expire()
+
     sync_lock = asyncio.Lock()
 
     async def reconcile(settings=None):
@@ -128,6 +154,8 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
 
     @web.middleware
     async def gate(request, handler):
+        nonlocal active
+        expire()
         if request.host != origin.split("://", 1)[1]:
             raise web.HTTPForbidden()
         if request.method == "POST" and (request.headers.get("Origin") != origin or
@@ -142,6 +170,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         if session in sessions and sessions[session] > now:
             request[PRINCIPAL] = "operator"
             sessions[session] = now + 1800
+        active += 1
         try:
             if request.method == "POST":
                 request[BODY] = await request.json()
@@ -153,6 +182,9 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             return web.json_response({"error":"Ungültige oder unvollständige Daten."}, status=400)
         except ValueError as exc:
             return web.json_response({"error":str(exc)}, status=400)
+        finally:
+            active -= 1
+            expire()
 
     async def headers(request, response):
         response.headers.update({"Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
@@ -166,24 +198,58 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         nonlocal http
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25),
                                         cookie_jar=aiohttp.DummyCookieJar()) as http:
-            yield
+            task = asyncio.create_task(sweep())
+            try:
+                yield
+            finally:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+                sessions.clear()
+                expire()
     http = None
     app.cleanup_ctx.append(setup)
 
     async def login(request):
-        nonlocal next_login
+        nonlocal next_login, directory, sync
         now = time.monotonic()
         if now < next_login:
             return web.json_response({"error":"Bitte kurz warten."}, status=429)
         next_login = now + 2
-        password = request[BODY].get("password")
-        if not isinstance(password, str) or not await asyncio.to_thread(directory.authenticate, password):
-            return web.json_response({"error":"Anmeldung fehlgeschlagen."}, status=401)
+        body = request[BODY]
+        password = body.pop("password", None)
+        confirm = body.pop("confirm", None)
+        initialize = body.get("initialize") is True
+        failure = web.json_response({"error":"Anmeldung fehlgeschlagen. Masterpasswort oder Verzeichnis prüfen."}, status=401)
+        if not isinstance(password, str):
+            return failure
         async with sync_lock:
+            if initialize:
+                require(path is not None and directory is None and not path.exists() and not secure,
+                        "Neueinrichtung hier nicht möglich. Bitte Anmeldeseite neu laden.")
+                require(len(password) >= 16, "Bitte mindestens 16 Zeichen wählen.")
+                require(password == confirm, "Passwörter stimmen nicht überein.")
+            if directory is None:
+                if not initialize and not path.is_file():
+                    raise ValueError("Verzeichnis fehlt. Bitte Anmeldeseite neu laden.")
+                try:
+                    opened = await Directory.unlock(path, password, initialize=initialize)
+                    try:
+                        sync = Sync(opened)
+                    except Exception:
+                        opened.db.close()
+                        raise
+                    directory = opened
+                except (sqlite3.Error, OSError):
+                    raise ValueError("Kundenverzeichnis nicht lesbar. Datenpfad und Sicherung prüfen.") from None
+                except ValueError:
+                    return failure
+            elif not await asyncio.to_thread(directory.authenticate, password):
+                return failure
+            del password, confirm
             await reconcile()
-        for key in list(sessions):
-            if sessions[key] <= now:
-                sessions.pop(key)
+        sessions.pop(request.cookies.get(cookie), None)
+        now = time.monotonic()
         key = secrets.token_urlsafe(32)
         sessions[key] = now + 1800
         response = web.json_response({})
@@ -197,7 +263,10 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
         return response
 
     async def home(request):
-        return web.FileResponse(ROOT / "dashboard.html")
+        page = (ROOT / "dashboard.html").read_text(encoding="utf-8")
+        if request.path == "/login" and path is not None and not path.exists():
+            page = page.replace('data-mode="login"', 'data-mode="restore"' if secure else 'data-mode="setup"')
+        return web.Response(text=page, content_type="text/html", headers={"X-SmartHomeMaster":"0.5.2"})
 
     async def listing(request):
         authorize(request[PRINCIPAL], "directory")
@@ -270,7 +339,7 @@ def create(directory, origin, repo_factory=SiteRepo, remote_factory=GitHubRegist
             nav = f'<p><a href="/">← Kunden</a> &nbsp; {caption}</p>'
             page = (HA / "planner.html").read_text(encoding="utf-8")
             page = page.replace("<main>", "<main>"+nav, 1).replace("localStorage", "sessionStorage")
-            page = page.replace("Version 0.5.1", "Zentrale 0.5.1 · Hausplan 0.5.1")
+            page = page.replace("Version 0.5.1", "Zentrale 0.5.2 · Hausplan 0.5.1")
             return web.Response(text=page, content_type="text/html")
         if action == "summary" and not request[BODY].get("refresh") and key in summaries:
             when, cached = summaries[key]
@@ -334,27 +403,43 @@ def main():
     origin = os.environ.get("SHM_ORIGIN", "http://127.0.0.1:8410")
     require(origin == "http://127.0.0.1:8410" or re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?", origin),
             "SHM_ORIGIN muss eine HTTPS-Adresse ohne abschließenden Schrägstrich sein.")
-    print("SmartHomeMaster 0.5.1 ·", file)
+    print("SmartHomeMaster 0.5.2 ·", file)
     if sys.argv[1:] == ["--restore"]:
         asyncio.run(recover(file))
         return
-    new = not file.exists()
-    if new:
-        print("Bei Rechnerwechsel jetzt mit Strg+C abbrechen und Wiederherstellen.cmd starten.\nErster Start. Neues Masterpasswort wählen und sicher aufbewahren. Mindestens 16 Zeichen.")
-    password = getpass.getpass("Masterpasswort (Eingabe bleibt unsichtbar) > ")
-    if new:
-        require(password == getpass.getpass("Masterpasswort wiederholen > "), "Passwörter stimmen nicht überein.")
-    directory = Directory(file, password)
-    del password
-    app = create(directory, origin)
+    if sys.argv[1:]:
+        raise ValueError("Unbekannte Startoption.")
+    app = create(file, origin)
     def started(_):
         print("Im Browser öffnen", origin, "· Beenden mit Strg+C")
         if origin.startswith("http:"):
             webbrowser.open(origin)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind(("127.0.0.1", 8410))
+        except OSError:
+            if origin.startswith("http:") and running_local():
+                print("SmartHomeMaster läuft bereits. Öffne die bestehende Zentrale.")
+                webbrowser.open(origin)
+                return
+            raise ValueError("Port 8410 ist belegt. Vor einem Update das bisherige Startfenster mit Strg+C beenden.") from None
+        web.run_app(app, sock=listener, access_log=None, print=started)
+
+
+def running_local():
+    conn = http.client.HTTPConnection("127.0.0.1", 8410, timeout=2)
     try:
-        web.run_app(app, host="127.0.0.1", port=8410, access_log=None, print=started)
+        conn.request("GET", "/login")
+        response = conn.getresponse()
+        return response.status == 200 and response.getheader("X-SmartHomeMaster") == "0.5.2"
+    except (OSError, http.client.HTTPException):
+        return False
     finally:
-        directory.db.close()
+        conn.close()
 
 
 if __name__ == "__main__":

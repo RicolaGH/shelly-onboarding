@@ -1,5 +1,7 @@
 """Operator directory. Only an encrypted, versioned record is written to SQLite."""
+import asyncio
 import base64
+from pathlib import Path
 import hashlib
 import json
 import secrets
@@ -27,21 +29,50 @@ def customer(data):
 
 
 class Directory:
-    def __init__(self, path, password, initial=None):
+    @classmethod
+    async def unlock(cls, path, password, *, initialize=False):
+        """Derive off the event loop. Keep all SQLite operations on its owner thread."""
+        path = Path(path)
         if len(password) < 16:
             raise ValueError("Das Masterpasswort benötigt mindestens 16 Zeichen.")
-        self.db = sqlite3.connect(path)
+        if initialize:
+            salt = secrets.token_bytes(16)
+        else:
+            db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+            try:
+                row = db.execute("SELECT salt FROM vault WHERE id=1").fetchone()
+                if not row:
+                    raise ValueError("Kundenverzeichnis unvollständig.")
+                salt = row[0]
+            finally:
+                db.close()
+        key = await asyncio.to_thread(derive, password, salt)
+        if initialize:
+            path.touch(exist_ok=False, mode=0o600)
+        return cls(path, password, prepared=(salt, key, initialize))
+
+    def __init__(self, path, password, initial=None, *, prepared=None):
+        if len(password) < 16:
+            raise ValueError("Das Masterpasswort benötigt mindestens 16 Zeichen.")
+        self.db = (sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
+                   if prepared else sqlite3.connect(path))
         try:
-            self.db.execute("CREATE TABLE IF NOT EXISTS vault(id INTEGER PRIMARY KEY CHECK(id=1),salt BLOB,data BLOB)")
+            if not prepared or prepared[2]:
+                self.db.execute("CREATE TABLE IF NOT EXISTS vault(id INTEGER PRIMARY KEY CHECK(id=1),salt BLOB,data BLOB)")
             salt = initial[0] if initial else secrets.token_bytes(16)
             row = self.db.execute("SELECT salt FROM vault").fetchone()
-            self.salt = row[0] if row else salt
-            key = derive(password, self.salt)
+            if prepared:
+                self.salt, key, initialize = prepared
+                if (initialize and row) or (not initialize and (not row or row[0] != self.salt)):
+                    raise ValueError("Kundenverzeichnis geändert. Bitte neu laden.")
+            else:
+                self.salt = row[0] if row else salt
+                key = derive(password, self.salt)
             self.cipher = Fernet(base64.urlsafe_b64encode(key))
             self.verifier = hashlib.sha256(key).digest()
             if not row:
                 with self.db:
-                    self.db.execute("INSERT INTO vault VALUES (1,?,?)", (salt, initial[1] if initial else self.encode(
+                    self.db.execute("INSERT INTO vault VALUES (1,?,?)", (self.salt, initial[1] if initial else self.encode(
                         dict(version=1, customers={}, sites={}))))
             self.read()
         except Exception:

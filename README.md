@@ -1,9 +1,11 @@
 # shelly-onboarding
 HASS App for semi-automatical on boarding of new shellies by ricola
 
-## [SmartHomeMaster · Service-Zentrale 0.5.1](portal/README.md)
+## [SmartHomeMaster · Service-Zentrale 0.5.2](portal/README.md)
 
 Kunden und Standorte unabhängig von Home Assistant verwalten. Unter Windows das vollständige Projekt entpacken und `portal/Start.cmd` starten. [Einrichtung und erster Standort](portal/README.md).
+
+[Entwicklungsplan und Abnahmekriterien](ROADMAP.md)
 
 ## Shelly Onboarding 0.5.1
 

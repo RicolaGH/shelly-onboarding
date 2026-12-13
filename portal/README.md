@@ -1,4 +1,4 @@
-# SmartHomeMaster · Service-Zentrale 0.5.1
+# SmartHomeMaster · Service-Zentrale 0.5.2
 
 Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte je Kunde. Die Zentrale läuft unabhängig von Home Assistant. Sie nutzt den Hausplan 0.5.1 aus demselben Quellpaket. Zur Nutzung der neuen Oberfläche in Home Assistant die App ebenfalls auf 0.5.1 aktualisieren. Der bestehende Plan bleibt mit der HA-App 0.3.3 lesbar.
 
@@ -9,8 +9,16 @@ Eine Bedienoberfläche für den Betreiber, mehrere Kunden und mehrere Standorte 
 1. Python 3.12 mit dem Windows-Launcher installieren. Prüfen mit `py -3.12 --version`.
 2. Das vollständige Projektarchiv entpacken. Die Nachbarordner `portal` und `shelly_onboarding` zusammen lassen.
 3. `portal/Start.cmd` doppelt anklicken. Beim ersten Start werden die Pakete in einer eigenen Python-Umgebung unter `%LOCALAPPDATA%\SmartHomeMaster\venv040` installiert.
-4. Ein eigenes starkes Masterpasswort mit mindestens 16 Zeichen wählen, zweimal eingeben und im Passwortmanager sichern. Die Eingabe bleibt unsichtbar. Es gibt keine Rücksetzfunktion für das verschlüsselte Verzeichnis.
-5. [Lokale Zentrale öffnen](http://127.0.0.1:8410/) und mit demselben Passwort anmelden. Das Startfenster geöffnet lassen. Zum Beenden abmelden und im Startfenster Strg+C drücken.
+4. Die [lokale Zentrale](http://127.0.0.1:8410/) öffnet sich im Browser. Das bisherige Masterpasswort einmal dort eingeben. Nur bei einer echten Ersteinrichtung **Neu einrichten** wählen, ein starkes Passwort mit mindestens 16 Zeichen festlegen, bestätigen und im Passwortmanager sichern. Eine Passwortzurücksetzung ist nicht möglich.
+5. Das Startfenster geöffnet lassen. Ein erneuter Start derselben lokalen Version öffnet die laufende Zentrale. Zum Beenden abmelden und im Startfenster Strg+C drücken.
+
+## Update von 0.5.1
+
+Offene Entwürfe prüfen, gewünschte Änderungen freigeben und die verschlüsselte Verzeichnissicherung speichern. Die bisherige Zentrale mit Strg+C beenden. Das vollständige Archiv in einen frischen Ordner entpacken und unter demselben Windows-Benutzer `portal/Start.cmd` starten. Home Assistant bleibt auf 0.5.1.
+
+Falls unerwartet die Ersteinrichtung erscheint, **keine neue Datenbank anlegen**. Den im Startfenster angezeigten Pfad, Windows-Benutzer und ggf. `SHM_DATA` prüfen. Bei einem Rechnerwechsel die Wiederherstellung unten verwenden. Sie läuft weiterhin separat über `Wiederherstellen.cmd`.
+
+Die Zentrale öffnet das Kundenverzeichnis erst nach erfolgreicher Anmeldung. Nach Abmeldung oder Ablauf der letzten Sitzung schließt sie die Datenbank, sobald laufende Anfragen abgeschlossen sind.
 
 ## Update von 0.5.0
 
