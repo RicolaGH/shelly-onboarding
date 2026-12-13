@@ -7,7 +7,10 @@
 - [ ] Hardwaretest aus 0.6.1 · Umzug und Geräteerkennung bei verfügbarem Standortzugriff nachholen.
 - [x] 0.7.0 · [Rollo-Vorgaben](HAUSPLAN.md#rollo-vorgaben) mit drei Ebenen und Auswirkungsanalyse. Vererbung und Rückkehr zum Kundenwert im Hausplan bestätigt.
 - [x] 0.7.1 · [Gerätevorgaben](HAUSPLAN.md#gerätevorgaben) auf Pro Dimmer 1PM, Pro Dimmer 2PM und Plus Smoke erweitern. Praxistest der neuen Modelle offen.
-- [ ] 0.7.2 · Fähigkeiten und Firmware prüfen, Soll-Ist-Vergleich, Sicherung, gezielte Anwendung und Rücklesen je Gerät. Modellweise mit Hardware abnehmen.
+- [ ] 0.7.2 · Ein einsehbares Shelly-Gerätepasswort je Standort, lokaler Zugriff und Wiederherstellung.
+- [ ] 0.7.3 · Versionierter Gerätekatalog für die vier Modellprofile.
+- [ ] 0.7.4 · Änderungen der Gerätefähigkeiten nach Firmwarewechsel erkennen.
+- [ ] 0.7.5 · Fähigkeiten und Firmware prüfen, Soll-Ist-Vergleich, Sicherung, gezielte Anwendung und Rücklesen je Gerät. Modellweise mit Hardware abnehmen.
 - [ ] 0.8.0 · Geprüfte Displayprofile freigeben.
 
 ## Reihenfolge und Abnahme
@@ -19,7 +22,10 @@
 | 0.6.1 | Plug umziehen und Hardwarebestand auslesen | Mit einem Plug testen. Drei Beispieldisplays anhand tatsächlicher Modellkennung und Firmware identifizieren. Erst lesend. |
 | 0.7.0 | Technische Standards pro Feld und Auswirkungsanalyse | Ohne Hardware planbar. Ein Standard für 2PM Gen4 im Rollladenprofil und eine Geräteausnahme dienen als Pilot. |
 | 0.7.1 | Vier Modellprofile im Plan | Getrennte Kanäle, Modellversionen und Hausfreigaben prüfen. |
-| 0.7.2 | Vorgaben je Modell anwenden und zurücklesen, beim Rollo nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
+| 0.7.2 | Standortpasswort und Geräteanmeldung | Standorttrennung, Anzeigen nach erneuter Anmeldung, Neustart, Wiederherstellung und unterbrochenen Passwortwechsel prüfen. |
+| 0.7.3 | Versionierter Katalog | Geprüfte Definitionen für vier Gerätetypen, bestehende Planstände erhalten. |
+| 0.7.4 | Firmwarevergleich | Neue, entfallene und geänderte Felder melden, ungeprüfte Schreibzugriffe sperren. |
+| 0.7.5 | Vorgaben je Modell anwenden und zurücklesen, beim Rollo nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
 | 0.8.0 | Displayeinrichtung und weitere Modellprofile | Je Modell und Firmware nur tatsächlich geprüfte Funktionen freischalten. Manuelle Schritte bleiben im Abnahmeprotokoll sichtbar. |
 
 0.7.0 wurde vorgezogen. Der Umfang aus 0.6.1 wird in eine spätere Version eingeplant. Die Hardwaretermine bestimmen, wann Schreiben und Abnahme möglich sind. Produktive Geräte bleiben bis zu einem expliziten Einrichtungsauftrag unverändert.
@@ -107,6 +113,18 @@ Die maximale Fahrtzeit ist der passende Parameter im Rollladenprofil. Ein Auto-O
 ### Testfall für die Vererbung
 
 Mit elf geplanten 2PM arbeiten. Zuerst eine Ausnahme für einen Antrieb hinterlegen. Einen Kundenwert für dasselbe Feld ändern. Bei zehn erbenden Geräten muss die Vorschau den neuen Wert zeigen, beim elften den bisherigen Einzelwert. Anschließend die Ausnahme zurücknehmen und elf übereinstimmende Werte prüfen. Keine echte Fahrt aus diesem Softwaretest auslösen. Vor einer Serienübernahme einen Antrieb vor Ort mit dokumentierter Geräte- und Firmwarekennung prüfen.
+
+## 5 · Gerätepasswort je Standort (Ziel 0.7.2)
+
+**Entscheidung.** Alle kompatiblen Shellys eines Standorts teilen ein eigenes Passwort. Mehrere Häuser desselben Kunden erhalten getrennte Zugangsdaten. Das Formular zeigt nur das Passwortfeld. Bei der [Shelly-RPC-Authentifizierung](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/) verwendet der Adapter intern den fest vorgegebenen Benutzer `admin`. WLAN, MQTT und das Masterpasswort der Zentrale bleiben getrennt.
+
+**Geplanter Bedienweg.** Zentrale → Kunde → Standort → Gerätesicherheit. Passwort erzeugen oder eingeben, standardmäßig verbergen, nach erneuter Masterpasswortprüfung kurz anzeigen. Verschlüsselte Speicherung mit Standortbindung und unabhängig von HA wiederherstellbarer Sicherung. Die HA-App erhält nur das Geheimnis ihres eigenen Standorts über einen geschützten Übergabeweg. Keine Zugangsdaten oder abgeleiteten Anmeldewerte in Hausplan, Gerätebestand, URLs oder Protokollen. Übergabe und Wiederherstellung vor dem ersten Schreibzugriff testen.
+
+**Inbetriebnahme.** Identität, Modell, Firmware und vorhandenen Schutz vorab prüfen. Nach Firmware-, Netzwerk-, MQTT- und Geräteeinrichtung das gesicherte Passwort setzen und mit einer neuen Sitzung eine geschützte Leseoperation prüfen. Erst dann als bestätigt markieren. Bei bereits aktivem Schutz zuerst anmelden. Abweichende Bestandszugänge nur nach ausdrücklicher Freigabe umstellen. Auch spätere Diagnose, Updates und Wiederaufnahme müssen die Anmeldung unterstützen.
+
+**Ausnahmen.** Schutzstatus und Unterstützung getrennt ausweisen. Fehlende Antwort, schlafendes Gerät oder ungeprüfte Firmware bleiben offen. Nur nachgewiesen inkompatible Modelle als nicht unterstützt markieren. Bei Verbindungsabbruch zuerst den Zustand prüfen. Bei Rotation bisheriges und neues Geheimnis verschlüsselt vorhalten, Fortschritt je Gerät dokumentieren und offene Geräte nachholen. Ein offengelegtes Standortpasswort erfordert den Wechsel an allen betroffenen Geräten.
+
+**Abnahme.** 2PM Gen4, Pro Dimmer 1PM, Pro Dimmer 2PM und Plus Smoke je Modell und Firmware prüfen. Das bisherige Feld `shelly_admin_password` für Vorlagen löst keine automatische Passwortänderung aus.
 
 ## Technische Leitplanken für alle Versionen
 
