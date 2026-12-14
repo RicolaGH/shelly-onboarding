@@ -42,7 +42,7 @@ td:last-child,th:last-child{text-align:right}progress{accent-color:#08675e;width
 #displayForm h3{margin:1.2rem 0 .4rem;font-size:1rem}
 #displayResult{color:#874411;margin:.7rem 0}
 #targetRooms .tools{padding:.35rem .7rem;border-radius:.5rem;background:#eef6f3}
-</style><main><header><div><h1>Hausplan</h1><small>Version 0.7.2</small><p id="revision"></p></div><div id="metrics"></div></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
+#compareResult{margin-top:1rem;overflow-wrap:anywhere}#compareResult small{display:inline-block;margin:.3rem 0}#compareDialog{width:min(790px,94vw)}#exampleLabel[hidden]{display:none}</style><main><header><div><h1>Hausplan</h1><small>Version 0.8.0</small><p id="revision"></p></div><div id="metrics"></div><button id="demoProfiles">Geräte simulieren</button></header><output id="notice" role="status">Hausplan wird geladen …</output><div id="workspace" inert>
 <section><h2>Standort</h2><label>Name des Standorts<input id="site" maxlength="64"></label><details><summary>Vorgaben für das lokale Verbindungsprofil</summary><div class="grid"><label>WLAN-SSID<input id="ssid"></label><label>MQTT-Broker mit Port<input id="broker"></label><label>TLS<select id="tls"><option value="">Lokal festgelegt</option><option>user_ca.pem</option><option>ca.pem</option><option>off</option></select></label></div></details></section>
 <section>
 <div class="line"><nav id="buttons" aria-label="Ansicht"><button id="treeTab">Räume</button><button id="listTab">Geräte</button><button id="bomTab">Stückliste</button></nav>
@@ -73,6 +73,16 @@ td:last-child,th:last-child{text-align:right}progress{accent-color:#08675e;width
 <div class="tools"><button id="checkBatch">Vorschau prüfen</button><button class="primary" id="takeBatch" disabled>In Entwurf übernehmen</button><button id="closeBatch">Abbrechen</button></div></dialog>
 
 <!--cover-editor-->
+<dialog id="compareDialog" aria-labelledby="compareTitle">
+<h2 id="compareTitle">Soll-Ist-Vergleich</h2>
+<p id="compareDevice"></p>
+<div class="grid">
+<label id="exampleLabel">Beispielgerät<select id="compareExample"></select></label>
+<label>Prüfung<select id="compareMode"></select></label>
+</div>
+<p id="compareInfo" role="status"></p>
+<div class="tools"><button id="compareApply" class="primary">Übertragung simulieren</button><button id="compareReset">Neu prüfen</button><button id="compareClose">Schließen</button></div>
+<div id="compareResult"></div></dialog>
 <dialog id="coverReview"><h2 id="reviewTitle"></h2><p id="reviewCount"></p>
 <p class="sub">Nur der Plan ändert sich. Firmware und Gerätegrenzen vor Ort prüfen. Gerätewerte werden nicht übertragen.</p>
 <div id="coverChanges"></div><output id="reviewError" role="alert"></output>
@@ -483,6 +493,45 @@ function menu(actions){
  actions.onclick=()=>{m.open=false};m.append(handle,actions);return m
 }
 $('typeFilter').onchange=$('statusFilter').onchange=()=>render();
+let liveRead=false, comparisonRun=0;
+function compareDevice(key){
+ const dialog=$('compareDialog'),example=$('compareExample'),mode=$('compareMode'),out=$('compareResult'),info=$('compareInfo'),apply=$('compareApply');
+ $('exampleLabel').hidden=!!key;
+ example.replaceChildren(...Object.keys(technicalFields).map(f=>new Option(models[f],f)));
+ mode.replaceChildren(...[['standard','Simulation · Ausgangswerte'],['update','Simulation · Firmwarewechsel'],['readonly','Simulation · Nur Lesen'],['error','Simulation · Rücklesen weicht ab']].map(([v,t])=>new Option(t,v)));
+ if(key&&liveRead&&bound(key)&&!dirty)mode.add(new Option('Echtes Gerät · Nur lesen','live'));
+ async function check(write=false){
+  const run=++comparisonRun,live=mode.value==='live',family=key?plan.devices[key].family:example.value;
+  $('compareDevice').textContent=key?plan.devices[key].name+' · '+(dirty?'Entwurf':'Freigabe'):'Beispielwerte · unabhängig vom Hausplan';
+  apply.hidden=true;out.replaceChildren();info.textContent=live?'Gerät wird ausgelesen …':'Simulation läuft …';
+  try{
+   const r=await api(live?'observe':'simulate',live?{position:key,revision}:{...(key?{plan,position:key}:{example:family}),scenario:mode.value,apply:write});
+   if(run!==comparisonRun||!dialog.open)return;
+   const n=state=>r.rows.filter(row=>row.state===state).length;
+   const diff=n('Abweichung'),blocked=n('Fehlt')+n('Format prüfen')+n('Schreibmethode fehlt');
+   apply.hidden=live||!diff||write;
+   info.textContent=(live?'Nur Lesen · '+r.model+' · '+r.firmware+' · Referenz '+r.baseline:'Simulation · '+r.firmware+' · Keine Geräte- oder Planänderung')+' · Profil V'+r.profile;
+   out.append(node('h3',diff+' abweichend · '+n('Identisch')+' identisch · '+blocked+' zu prüfen'));
+   if(!live&&mode.value==='readonly')out.append(node('p','Das Beispielgerät meldet keine Schreibmethode.'));
+   if(write)out.append(node('p',diff?'Rücklesen fehlgeschlagen. Abweichungen bleiben offen.':r.attempted+' simulierte Änderungen bestätigt.'+(blocked?' Offene Felder prüfen.':'')));
+   if(!r.rows.some(row=>row.desired!=null))out.append(node('p','Keine Vorgaben. Unter „Erweitert“ kannst du Sollwerte planen.'));
+   if(family===rolloType)out.append(node('small','Motorgrenzen und Erkennungsschwelle vor Ort prüfen. Demo-Werte sind keine Empfehlungen.'));
+   for(const t of [...(r.delta||[]),...r.unknown.filter(p=>!r.delta?.includes('Neu · '+p)).map(p=>'Außerhalb des Profils · '+p)])out.append(node('small',t),node('br',''));
+   for(const row of r.rows){
+    const [label,spec]=technicalFields[family][row.field];
+    const fmt=(v,empty)=>v==null?empty:Array.isArray(spec)?(spec.find(([k])=>k===v)?.[1]??String(v)):String(v)+(spec.startsWith('HH')?'':' '+spec);
+    const pill=node('span',row.state);pill.className='pill'+(['Identisch','Beibehalten'].includes(row.state)?'':' alert');
+    const line=group('line',node('strong',label),pill),article=node('article','');
+    article.append(line,node('small','Soll · '+fmt(row.desired,'Gerätewert behalten')+'   /   Ist · '+fmt(row.actual,row.field==='sensor_name'&&row.state==='Abweichung'?'ohne Namen':'–')));
+    out.append(article)
+   }
+  }catch(e){if(run===comparisonRun)info.textContent=e.message}
+ }
+ mode.onchange=example.onchange=$('compareReset').onclick=()=>check();
+ apply.onclick=()=>check(true);$('compareClose').onclick=()=>dialog.close();
+ dialog.showModal();dialog.scrollTop=0;check()
+}
+$('demoProfiles').onclick=()=>compareDevice(null);
 let technicalFields={},centralBases=null;
 const rolloType='shelly2pmg4';
 function roller(d){return d?.family===rolloType&&d.profile==='cover'}
@@ -583,7 +632,7 @@ function deviceRow([id,d],tree=false){
  }
  const actions=group('tools',btn('Bearbeiten',()=>openEditor(id,d)),btn('Duplizieren',()=>duplicate(d)),btn('Serie',()=>startSeries(d)));
  if(supported(d)){
-  actions.append(btn('Erweitert',()=>editSettings(id)));
+  actions.append(btn('Erweitert',()=>editSettings(id)),btn('Soll-Ist-Vergleich',()=>compareDevice(id)));
   const n=Object.keys(d.coverOverrides||d.technicalOverrides||{}).length;
   if(n)title.append(node('small',n+' Einzelvorgabe'+(n>1?'n':'')))
  }
@@ -666,7 +715,7 @@ async function load(restore=false){
  catch(err){throw Error('Hausplan konnte nicht geladen werden. '+err.message)}
  finally{$('reload').disabled=false}
 }
-async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope,catalog}=data);released=structuredClone(plan);technicalFields=data.technicalFields;centralBases=data.centralBases||null;updatePresets(data);
+async function readPlan(restore){const data=await api('load');({plan,revision,stock,models,hashes,scope,catalog}=data);released=structuredClone(plan);liveRead=!!data.liveRead;technicalFields=data.technicalFields;centralBases=data.centralBases||null;updatePresets(data);
  $('typeFilter').replaceChildren(new Option('Alle Modelle',''),...Object.entries(models).map(([id,m])=>new Option(m,id)));
  let restored=false;const saved=localStorage.getItem(draftKey());if(restore&&saved){const draft=JSON.parse(saved);if(draft.revision===revision){plan=draft.plan;restored=true}else{notify('Freigabe inzwischen geändert. Gespeicherter Entwurf benötigt Abgleich.');}}
  if(!restored&&!revision)importBases(plan);

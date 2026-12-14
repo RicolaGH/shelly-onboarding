@@ -1,6 +1,6 @@
 # SmartHomeMaster · Entwicklungsplan nach 0.5.1
 
-**Stand 13. Dezember 2026** · Verabschiedeter Plan für Betreiber-Zentrale, Hausplan und Home-Assistant-App.
+**Stand 14. Dezember 2026** · Verabschiedeter Plan für Betreiber-Zentrale, Hausplan und Home-Assistant-App.
 
 - [x] 0.5.2 · Betreiber-Zentrale mit einer Anmeldung im Browser. Automatische Tests und Datenübernahme aus 0.5.1 bestanden. Vom Betreiber bestätigt.
 - [x] 0.6.0 · Planformat 2, Kompatibilitätsprüfung, mobile Plugs und [Displayplanung](HAUSPLAN.md#mobile-plugs-und-displays). Planung und Abgleich bestätigt.
@@ -8,10 +8,10 @@
 - [x] 0.7.0 · [Rollo-Vorgaben](HAUSPLAN.md#rollo-vorgaben) mit drei Ebenen und Auswirkungsanalyse. Vererbung und Rückkehr zum Kundenwert im Hausplan bestätigt.
 - [x] 0.7.1 · [Gerätevorgaben](HAUSPLAN.md#gerätevorgaben) auf Pro Dimmer 1PM, Pro Dimmer 2PM und Plus Smoke erweitern. Praxistest der neuen Modelle offen.
 - [x] 0.7.2 · [Standortpasswort und Kopplung](HAUSPLAN.md#gerätesicherheit), lokaler Zugriff und Wiederherstellung. Hardwareabnahme je Modell und Firmware offen.
-- [ ] 0.7.3 · Versionierter Gerätekatalog für die vier Modellprofile.
-- [ ] 0.7.4 · Änderungen der Gerätefähigkeiten nach Firmwarewechsel erkennen.
-- [ ] 0.7.5 · Fähigkeiten und Firmware prüfen, Soll-Ist-Vergleich, Sicherung, gezielte Anwendung und Rücklesen je Gerät. Modellweise mit Hardware abnehmen.
-- [ ] 0.8.0 · Geprüfte Displayprofile freigeben.
+- [x] 0.8.0 · [Profil V1 und Soll-Ist-Vergleich](HAUSPLAN.md#soll-ist-vergleich) für vier Modelle. Simulation und lesender Firmwarevergleich umgesetzt. Praxistest offen.
+- [ ] Danach · Hardwareabnahme, Sicherung und bestätigte Übertragung mit Rücklesen je Gerät.
+- [ ] Anschließend · Geprüfte Displayprofile freigeben.
+
 
 ## Reihenfolge und Abnahme
 
@@ -23,10 +23,9 @@
 | 0.7.0 | Technische Standards pro Feld und Auswirkungsanalyse | Ohne Hardware planbar. Ein Standard für 2PM Gen4 im Rollladenprofil und eine Geräteausnahme dienen als Pilot. |
 | 0.7.1 | Vier Modellprofile im Plan | Getrennte Kanäle, Modellversionen und Hausfreigaben prüfen. |
 | 0.7.2 | Standortpasswort und Geräteanmeldung | Standorttrennung, Anzeigen nach erneuter Anmeldung, Neustart, Wiederherstellung und unterbrochenen Passwortwechsel prüfen. |
-| 0.7.3 | Versionierter Katalog | Geprüfte Definitionen für vier Gerätetypen, bestehende Planstände erhalten. |
-| 0.7.4 | Firmwarevergleich | Neue, entfallene und geänderte Felder melden, ungeprüfte Schreibzugriffe sperren. |
-| 0.7.5 | Vorgaben je Modell anwenden und zurücklesen, beim Rollo nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
-| 0.8.0 | Displayeinrichtung und weitere Modellprofile | Je Modell und Firmware nur tatsächlich geprüfte Funktionen freischalten. Manuelle Schritte bleiben im Abnahmeprotokoll sichtbar. |
+| 0.8.0 | Modellprofile, Vergleich und Simulation | Abweichungen, unbekannte Felder und nicht bestätigte Änderungen sichtbar machen. |
+| Danach | Vorgaben je Modell anwenden und zurücklesen, beim Rollo nach Kalibrierung kontrollieren | Vor-Ort-Termin mit einem repräsentativen Antrieb. Erst nach bestandener Abnahme weitere gleichartige Geräte freigeben. |
+| Anschließend | Displayeinrichtung und weitere Modellprofile | Je Modell und Firmware nur tatsächlich geprüfte Funktionen freischalten. Manuelle Schritte bleiben im Abnahmeprotokoll sichtbar. |
 
 0.7.0 wurde vorgezogen. Der Umfang aus 0.6.1 wird in eine spätere Version eingeplant. Die Hardwaretermine bestimmen, wann Schreiben und Abnahme möglich sind. Produktive Geräte bleiben bis zu einem expliziten Einrichtungsauftrag unverändert.
 

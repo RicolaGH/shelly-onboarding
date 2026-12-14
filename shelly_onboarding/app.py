@@ -10,6 +10,7 @@ from time import time
 from urllib.parse import quote, urlsplit
 
 import cover_plan
+import firmware
 import device_access
 import site_secret
 import aiohttp
@@ -679,6 +680,15 @@ class Assistant:
             require(old is None or (isinstance(old,str) and len(old)<=256), "Bisheriges Passwort prüfen.")
             await device_access.secure(self,job,apply=write,previous=old)
             return dict(status=job["security"])
+        if action=="house-observe":
+            require(not busy, "Eine Einrichtung läuft bereits.")
+            return await firmware.observe(self, housesync.repository(self), d)
+        if action=="house-simulate":
+            return await planner_action(None, "simulate", d)
+        if action=="house-load":
+            result = await planner_action(housesync.repository(self), "load", d)
+            result["liveRead"] = True
+            return result
         if action.startswith("house-"):
             return await planner_action(housesync.repository(self), action.removeprefix("house-"), d)
         if action == "plan-options":
@@ -741,7 +751,7 @@ class Assistant:
                         securityPrevious=bool(vault and vault.record.get("previous")),
                         securitySite=vault.site if vault else "",aps=[a for a in self.aps if a not in self.db["ignored"] and FACTORY.fullmatch(a)[1].lower() not in jobs],
                         ignored=list(self.db["ignored"]),notice=self.notice,
-                        jobs={mac: {key: value for key, value in job.items() if key != "template"} for mac, job in jobs.items()},
+                        jobs={mac: {key: value for key, value in job.items() if key not in ("template", "profileBaseline")} for mac, job in jobs.items()},
                         busy=bool(busy), house=bool(self.options.get("house_repo")), house_notice=housesync.cache(self)["notice"],
                         backups=list(self.db["backups"]),profile={k:self.options[k] for k in ("ssid","broker","tls","mqtt_user")})
         if action=="inventory":

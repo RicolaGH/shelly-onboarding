@@ -7,6 +7,7 @@ from house import COMPAT, validate_transition
 import os
 from pathlib import Path
 import cover_plan
+import firmware
 import aiohttp
 from aiohttp import web
 from house import EMPTY, MODELS, PLAN, STOCK, Repository, effective, require, validate, snapshot, digest
@@ -32,6 +33,12 @@ def functional_topic(plan, device):
 
 
 async def planner_action(repo, action, data):
+    if action == "simulate":
+        if data.get("example"):
+            plan, key = firmware.example(data["example"]), "demo"
+        else:
+            plan, key = validate(data["plan"]), data["position"]
+        return firmware.simulate(plan, key, data["scenario"], data.get("apply") is True)
     if action != "preview":
         await repo.check()
     if action == "load":

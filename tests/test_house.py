@@ -176,6 +176,10 @@ class House(unittest.IsolatedAsyncioTestCase):
                     return body
 
                 loaded = await call("load")
+                self.assertTrue(loaded["liveRead"])
+                report=await call("simulate",example="shelly2pmg4",scenario="standard",apply=True)
+                self.assertEqual(report["attempted"],5)
+                self.c.rpc.assert_not_called()
                 plan = loaded["plan"]
                 self.assertEqual(plan, house.EMPTY)
                 plan["site"] = "Musterhaus"

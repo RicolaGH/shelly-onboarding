@@ -1,15 +1,15 @@
 # shelly-onboarding
 HASS App for semi-automatical on boarding of new shellies by ricola
 
-## [SmartHomeMaster · Service-Zentrale 0.7.2](portal/README.md)
+## [SmartHomeMaster · Service-Zentrale 0.8.0](portal/README.md)
 
 Kunden und Standorte unabhängig von Home Assistant verwalten. Unter Windows das vollständige Projekt entpacken und `portal/Start.cmd` starten. [Einrichtung und erster Standort](portal/README.md).
 
-[Gerätestandards für Rollläden, Dimmer und Rauchmelder](HAUSPLAN.md#gerätevorgaben) · Planung und Freigabe mit Einzelwerten pro Gerät. Keine Übertragung der neuen Felder an Geräte.
+[Gerätestandards für Rollläden, Dimmer und Rauchmelder](HAUSPLAN.md#gerätevorgaben) · Planung und Freigabe mit Einzelwerten pro Gerät. [Soll-Ist-Vergleich](HAUSPLAN.md#soll-ist-vergleich) mit Simulation und lesender Geräteprüfung. Die neuen Felder werden nicht auf echte Geräte geschrieben.
 
 [Entwicklungsplan und Abnahmekriterien](ROADMAP.md)
 
-## Shelly Onboarding 0.7.2
+## Shelly Onboarding 0.8.0
 
 [Standortpasswort einrichten und testen](HAUSPLAN.md#gerätesicherheit) · Aktivierung erst nach manueller Kopplung. Bestehende Geräte werden einzeln umgestellt. Die Hardwareabnahme ist noch offen.
 

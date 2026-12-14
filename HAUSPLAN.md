@@ -1,10 +1,27 @@
-# Hausplan einrichten · 0.7.2
+# Hausplan einrichten · 0.8.0
 
 Der Webplaner kann vor der Installation von Home Assistant laufen. Ein Standort hat ein privates Daten-Repository, einen freigegebenen Branch und eine schreibende HA-App. Der Programmcode bleibt in diesem öffentlichen Repository.
 
+## Soll-Ist-Vergleich
+
+**Ohne Hardware** öffne im Hausplan **Geräte simulieren**. Wähle 2PM Gen4 im Rollobetrieb, Pro Dimmer 1PM, Pro Dimmer 2PM oder Plus Smoke. Alle Beispielwerte sind erfunden und keine Einstellempfehlungen. Beim Rollo sind fünf Unterschiede zu sehen. Nach **Übertragung simulieren** bestätigt die Simulation fünf Änderungen. Mit **Neu prüfen** beginnt der Versuch wieder beim Ausgangszustand.
+
+**Mit eigenen Sollwerten** wähle am Gerät **… → Soll-Ist-Vergleich**. Die Simulation nutzt die Vorgaben des aktuellen Hausplans einschließlich Entwurf und Einzelwerten. Nur die Ist-Seite ist simuliert. Sie ändert weder Hausplan noch Einrichtung, Passwort oder Gerätebestand. Bei einem unvollständigen Entwurf zuerst die angezeigten Planfehler beheben.
+
+| Testfall | Erwartetes Ergebnis |
+|---|---|
+| Ausgangswerte | Sollwerte mit den simulierten Gerätewerten vergleichen. Felder ohne Vorgabe bleiben erhalten. |
+| Firmwarewechsel | Neue und entfallene Felder sowie gegebenenfalls Formatänderungen prüfen. Unbekannte Felder bleiben unberührt. |
+| Nur Lesen | Für abweichende Werte fehlt die Schreibmethode. |
+| Rücklesen weicht ab | Nach dem simulierten Schreiben bleiben Unterschiede offen. |
+
+**Mit Hardware** bietet die HA-App bei gebundenen Geräten ohne offenen Entwurf zusätzlich **Echtes Gerät · Nur lesen** an. Das Gerät muss im lokalen Einrichtungsverlauf fertig eingerichtet sein. Bei einem schlafenden Gerät nach dem Aufwachen erneut prüfen. Die App prüft die freigegebene Revision, Standort, Geräteidentität und Modellfamilie. Die erste lesbare Beobachtung dient lokal als Referenz für Firmware, Feldnamen, Datentypen und ausgewählte Methoden. Spätere Prüfungen vergleichen gegen diese erste Beobachtung. Die App meldet unbekannte Felder innerhalb der geprüften Komponenten. Der Betreiber muss sie vor der Aufnahme ins Profil prüfen. Die Verfügbarkeit einer Methode bestätigt keine zulässigen Grenzwerte.
+
+Profil V1 umfasst die geplanten Felder von [Cover](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Cover/), [Light](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Light/) je Kanal und den [Smoke](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Smoke/)-Namen. Die HA-Meldefrist bleibt eine Planungsvorgabe. Live-Schreiben dieser Vorgaben und Hardwareabnahme stehen aus. Reguläre Einrichtungsaufträge bleiben davon unabhängig.
+
 ## Gerätesicherheit
 
-0.7.2 ist für den ersten Test an einem einzelnen, zugänglichen Gerät vorgesehen. Das Update, das Speichern in der Zentrale und die Kopplung ändern keine Gerätepasswörter auf bestehenden Shellys. Nach bestätigtem Import setzen neue Einrichtungsaufträge das Passwort am Ende automatisch, soweit das Gerät die Funktion meldet. Bei unbestätigter Unterstützung bleibt der Auftrag offen. Erst nach erfolgreichem Modell- und Firmwaretest eine Serie einrichten.
+0.8.0 ist für den ersten Test an einem einzelnen, zugänglichen Gerät vorgesehen. Das Update, das Speichern in der Zentrale und die Kopplung ändern keine Gerätepasswörter auf bestehenden Shellys. Nach bestätigtem Import setzen neue Einrichtungsaufträge das Passwort am Ende automatisch, soweit das Gerät die Funktion meldet. Bei unbestätigter Unterstützung bleibt der Auftrag offen. Erst nach erfolgreichem Modell- und Firmwaretest eine Serie einrichten.
 
 ### Kopplung je Standort
 
@@ -27,7 +44,7 @@ Ab 0.7.1 gelten die drei Ebenen für vier Gerätetypen. Zuerst Haus-App und Zent
 1. In der Zentrale **Gerätestandards** oder auf der Kundenkarte **Technische Vorgaben** öffnen. Modell wählen und einzelne Felder setzen. Je Ebene und Gerätetyp gibt es einen eigenen Versionsstand.
 2. Im Hausplan **Gerätevorgaben** wählen. Die Vorschau zeigt Änderungen je Modell und Gerät. Die Übernahme umfasst alle gezeigten Modellstände, auch für später ergänzte Geräte. Ausnahmen bleiben erhalten.
 3. Am Gerät **… → Erweitert** öffnen. Eine Ausnahme über **Festlegen** eintragen oder per **Erben** entfernen. Bei **Gerätewert behalten** wird eine übergeordnete Vorgabe für dieses Feld ausgesetzt. Die Freigabe speichert aufgelöste Werte im privaten Standortplan. Format 4 wird benötigt, sobald neue Modellvorgaben hinzukommen.
-4. Die HA-Ansicht liest die freigegebene Kopie ohne Zugriff auf die Kundendatenbank. 0.7.2 schreibt die neuen Vorgaben weder in Geräte noch in die HA-Discovery. Die bisherige Einrichtung bleibt davon getrennt.
+4. Die HA-Ansicht liest die freigegebene Kopie ohne Zugriff auf die Kundendatenbank. 0.8.0 schreibt die neuen Vorgaben weder in Geräte noch in die HA-Discovery. Die bisherige Einrichtung bleibt davon getrennt.
 
 ### Pro Dimmer 1PM und 2PM
 
@@ -39,9 +56,9 @@ Als Sensorname kann der Geräte- oder Raumname geplant werden. Die HA-Meldefrist
 
 ## Rollo-Vorgaben
 
-Die neuen Felder gelten für Shelly 2PM Gen4 im Rollladenprofil. 0.7.2 plant und speichert Sollwerte. Geräteübertragung, Firmwareprüfung und Rücklesen folgen separat. Die bisherigen Geräteeinstellungen und der Einrichtungsstatus bleiben durch reine Änderungen dieser Vorgaben unverändert.
+Die neuen Felder gelten für Shelly 2PM Gen4 im Rollladenprofil. 0.8.0 plant und speichert Sollwerte. Den Abgleich kannst du simulieren oder am eingerichteten Gerät lesend prüfen. Die bisherigen Geräteeinstellungen und der Einrichtungsstatus bleiben durch reine Änderungen dieser Vorgaben unverändert.
 
-1. Vor dem Update Entwürfe prüfen und sichern. Die HA-App am Standort auf 0.7.2 aktualisieren und **GitHub abgleichen** wählen. Das erweitert die Kompatibilitätsmeldung um Format 4. Zentrale ebenfalls aktualisieren.
+1. Vor dem Update Entwürfe prüfen und sichern. Die HA-App am Standort auf 0.8.0 aktualisieren und **GitHub abgleichen** wählen. Das erweitert die Kompatibilitätsmeldung um Format 4. Zentrale ebenfalls aktualisieren.
 2. In der Zentrale **Gerätestandards** öffnen, gewünschte Felder festlegen und speichern. Bei Bedarf auf der Kundenkarte unter **Technische Vorgaben** abweichende Werte speichern. Neue Projekte in der Zentrale starten mit den aktuellen Vorgaben.
 3. Im bestehenden Hausplan **Gerätevorgaben** öffnen. Betroffene Geräte, Einzelvorgaben und Versionsstände vergleichen. **In Entwurf übernehmen** kopiert die Vorgaben für diesen Standort. Eine spätere Änderung in der Zentrale erfordert erneut eine bewusste Übernahme. Die HA-Ansicht nutzt nur die freigegebene Standortkopie.
 4. Über **… → Erweitert** am Rollo pro Feld wählen. **Erben** nutzt den Kundenwert und sonst den globalen Wert. **Gerätewert behalten** setzt eine übergeordnete Vorgabe aus. **Festlegen** speichert einen eigenen Wert, auch Aus oder eine zulässige Null. Ohne Vorgabe bleibt der Gerätewert erhalten. Zurück auf **Erben** entfernt die Ausnahme. Beim Duplizieren und in Serien bleiben Ausnahmen am ursprünglichen Gerät.
@@ -51,11 +68,11 @@ Die [Shelly Cover-Dokumentation](https://shelly-api-docs.shelly.cloud/gen2/Compo
 
 ## Mobile Plugs und Displays
 
-1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.7.2 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
-2. Zentrale 0.7.2 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
+1. Vor dem Update Entwürfe prüfen und den Stand des privaten Hausplans sichern. Zuerst die HA-App auf 0.8.0 bringen und **GitHub abgleichen** wählen. Beim Start mit erfolgreichem Abgleich oder beim manuellen Abgleich legt die App einmalig `house/compatibility.json` im privaten Standort-Repository an. Die Datei enthält ausschließlich App- und Formatversionen.
+2. Zentrale 0.8.0 öffnen. Beim neuen Plug unter **+ Gerät → Einsatzart** zwischen Mobil und Ortsfest wählen. Neue mobile Plugs erhalten beim Übernehmen fortlaufende Kennungen wie P001. Der Prefix `shellies/Mobil/Plug/P001` bleibt beim Bearbeiten von Name und Einsatzraum erhalten. Jede Installation setzt hier einen eigenen MQTT-Broker voraus. Gemeinsame Broker erst mit standortübergreifender Namensregel nutzen.
 3. Über **+ Display** die gewünschte Anzahl eintragen. Drei neue Displays im leeren Displaybestand ergeben D01 bis D03. Modell und Montageort können offenbleiben. Unter **Montageort offen** lassen sich die Geräte später einzeln zuordnen. Dashboard-Pfad ohne Host, Token oder Abfrageparameter angeben. Funktionen sind Planungswünsche. Die Stückliste zählt jedes Display einmal. Es gibt keine automatische Bestellung oder Einrichtung.
 4. Die erste Übernahme eines mobilen Plugs oder Displays im Entwurf aktiviert Format 2. Die Freigabe prüft die gespeicherte Unterstützung am Standort. Bei fehlender Bestätigung den Entwurf im Tab offen lassen, die HA-App abgleichen und die Freigabe wiederholen. Keine ältere App mit einem bereits umgestellten Standort verwenden. Die Kompatibilitätsdatei bestätigt den letzten unterstützten Stand und erkennt keinen späteren Downgrade.
-5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.7.2 geplant. Der gezielte Abgleich der HA-Zuordnung folgt separat. Die allgemeine Planaktualisierung ist dafür gesperrt.
+5. Nach Freigabe bleiben vergebene Kennungen auch nach Löschung reserviert. Bestehende Geräte behalten ihren Prefix. Die Umstellung bestehender ortsfester Plugs benötigt eine separate Migration. Ein Raumwechsel am mobilen Plug wird in 0.8.0 geplant. Der gezielte Abgleich der HA-Zuordnung folgt separat. Die allgemeine Planaktualisierung ist dafür gesperrt.
 
 ## Standort verbinden
 
