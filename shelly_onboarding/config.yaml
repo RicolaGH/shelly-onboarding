@@ -1,5 +1,5 @@
 name: Shelly Onboarding
-version: 0.8.0
+version: 0.11.1
 slug: shelly_onboarding
 description: Shelly-Geräte erkennen und per Vorlage in Home Assistant MQTT aufnehmen
 arch: [aarch64, amd64]
@@ -45,3 +45,5 @@ schema:
   ca_pem: str
   shelly_admin_password: password
   discovery_prefix: str
+image: ghcr.io/ricolagh/shm-ha-pilot-7ca0397
+breaking_versions: ["0.11.1"]
