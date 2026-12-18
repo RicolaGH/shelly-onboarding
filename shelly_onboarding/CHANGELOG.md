@@ -1,3 +1,7 @@
+# 0.14.1
+
+Rollladenprofil V2 mit gruppiertem Vergleich und einklappbaren Firmwarehinweisen. Bestehende HA-Zuordnungen vor Übertragung prüfen. Aktivierung der Hinderniserkennung separat bestätigen.
+
 # 0.14.0
 
 Shelly 2PM Gen4 im Rollladenmodus vor Ort prüfen. Maximale Laufzeiten einzeln übertragen und wiederherstellen. Bestehende HA-Zuordnungen nur auslesen. Keine automatischen Fahrten.
