@@ -1,3 +1,11 @@
+# 0.13.0
+
+Mobile Plugs vor dem Reset prüfen und über das passende Werks-WLAN erneut einrichten. Vorher sichern und Verbraucher abstecken. Die bestehende MQTT-Entität bleibt zugeordnet.
+
+# 0.12.5
+
+Installationsnummern, getrennte Anzeige von HA-Geräte-ID und MAC sowie Planverknüpfungen bei früheren Einrichtungen. Einheitliche Hausplan-Schaltflächen.
+
 # 0.12.4
 
 Bei der Geräteauswahl steht das Häkchen links neben dem Gerätenamen. Lange Angaben passen auch auf kleinen Bildschirmen.
