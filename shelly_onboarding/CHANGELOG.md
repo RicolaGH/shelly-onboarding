@@ -1,3 +1,7 @@
+# 0.13.2
+
+Technische Vorgaben und Soll-Ist-Vergleich für mobile und ortsfeste RPC-Plugs. Vor der ersten Freigabe mit Plug-Profil die HA-App aktualisieren und synchronisieren.
+
 # 0.13.1
 
 Vorprüfung für ältere Plug-Aufträge mit genauer Konfliktanzeige. Frühere Entitätsnamen werden bei bestätigter MQTT-Identität berücksichtigt. Bei einem Stopp das Gerät nicht zurücksetzen.
