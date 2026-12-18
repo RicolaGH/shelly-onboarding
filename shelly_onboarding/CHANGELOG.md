@@ -1,3 +1,7 @@
+# 0.14.0
+
+Shelly 2PM Gen4 im Rollladenmodus vor Ort prüfen. Maximale Laufzeiten einzeln übertragen und wiederherstellen. Bestehende HA-Zuordnungen nur auslesen. Keine automatischen Fahrten.
+
 # 0.13.4
 
 LED-Schreibmethode beim Plug zuverlässiger erkennen. Leere Nachtzeiten bei ausgeschaltetem Nachtmodus ohne Zeitvorgabe berücksichtigen.
