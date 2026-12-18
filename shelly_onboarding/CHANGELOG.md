@@ -1,3 +1,7 @@
+# 0.13.1
+
+Vorprüfung für ältere Plug-Aufträge mit genauer Konfliktanzeige. Frühere Entitätsnamen werden bei bestätigter MQTT-Identität berücksichtigt. Bei einem Stopp das Gerät nicht zurücksetzen.
+
 # 0.13.0
 
 Mobile Plugs vor dem Reset prüfen und über das passende Werks-WLAN erneut einrichten. Vorher sichern und Verbraucher abstecken. Die bestehende MQTT-Entität bleibt zugeordnet.
