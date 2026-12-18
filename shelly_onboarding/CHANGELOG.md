@@ -1,3 +1,7 @@
+# 0.13.4
+
+LED-Schreibmethode beim Plug zuverlässiger erkennen. Leere Nachtzeiten bei ausgeschaltetem Nachtmodus ohne Zeitvorgabe berücksichtigen.
+
 # 0.13.3
 
 Erweitertes Plug-Profil. Im Hausplan ausgewählte Abweichungen nach Bestätigung übertragen und zurücklesen. Letzte lokale Sicherung wiederherstellen. Vor Änderungen Verbraucher abstecken. Zuerst HA aktualisieren und synchronisieren.
