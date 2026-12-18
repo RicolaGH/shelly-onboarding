@@ -1,3 +1,7 @@
+# 0.13.3
+
+Erweitertes Plug-Profil. Im Hausplan ausgewählte Abweichungen nach Bestätigung übertragen und zurücklesen. Letzte lokale Sicherung wiederherstellen. Vor Änderungen Verbraucher abstecken. Zuerst HA aktualisieren und synchronisieren.
+
 # 0.13.2
 
 Technische Vorgaben und Soll-Ist-Vergleich für mobile und ortsfeste RPC-Plugs. Vor der ersten Freigabe mit Plug-Profil die HA-App aktualisieren und synchronisieren.
