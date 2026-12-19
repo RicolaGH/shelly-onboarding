@@ -1,5 +1,5 @@
 name: Shelly Onboarding
-version: 0.17.1
+version: 0.18.0
 slug: shelly_onboarding
 description: Shelly-Geräte erkennen und per Vorlage in Home Assistant MQTT aufnehmen
 arch: [aarch64, amd64]
@@ -13,6 +13,9 @@ panel_icon: mdi:power-plug
 hassio_api: true
 hassio_role: admin
 homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: true
 options:
   house_inventory: true
   house_repo: ""

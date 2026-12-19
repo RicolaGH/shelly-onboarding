@@ -1,3 +1,7 @@
+# 0.18.0
+
+Hausautomatik mit Prüfung vor Ort, dynamischen Zielen, HA-Helfern, Dashboard und Rückkehr zur vorherigen Fassung. Vor Aktivierung alte Zeitpläne prüfen. Neue Leseberechtigung für die HA-Konfiguration zur optionalen, verschlüsselten Automationssicherung. Schlüssel separat verwahren. Zusätzlich vollständiges HA-Backup für Rechnerwechsel einrichten.
+
 # 0.17.1
 
 Profilvergleich mit Einzelwerten und Herkunft der Vorgabe für die Zentrale. Nach dem Update Geräte neu vergleichen und den Standort synchronisieren. Bestehende Geräte werden beim Update nicht geändert.
