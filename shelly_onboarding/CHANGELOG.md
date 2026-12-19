@@ -1,3 +1,7 @@
+# 0.15.0
+
+Pro Dimmer 1PM und 2PM mit Profil V2. Vorgaben je Kanal vergleichen und ausgewählte Dimm-, Timer- und Nachtwerte mit Sicherung und Rücklesen übertragen. Elektrische Grenzen bleiben unverändert.
+
 # 0.14.2
 
 Im Rollladenvergleich lassen sich inaktive Details je Funktion aufklappen. Abweichungen und Prüfbedarf bleiben sichtbar. HA-Zuordnung und Hinweise stehen in eigenen Zeilen.
