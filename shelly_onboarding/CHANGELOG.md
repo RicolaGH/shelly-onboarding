@@ -1,3 +1,7 @@
+# 0.17.0
+
+Ersteinrichtung aus dem Hausplan mit Vorschau der technischen Vorgaben. Ausgewählte Plug- und Dimmerwerte nach Bestätigung anwenden und zurücklesen. Meldefrist für Rauchmelder bei der MQTT-Einrichtung verwenden. Rollladeneinstellungen weiter separat prüfen.
+
 # 0.16.0
 
 Shelly Plus Smoke V2. Alarm, Stummschaltung und Batterie als Momentaufnahme auslesen. Geplante HA-Meldefrist mit dem lokalen Einrichtungsauftrag vergleichen. Keine Änderung am Melder.
