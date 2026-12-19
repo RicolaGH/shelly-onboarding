@@ -1,3 +1,7 @@
+# 0.17.1
+
+Profilvergleich mit Einzelwerten und Herkunft der Vorgabe für die Zentrale. Nach dem Update Geräte neu vergleichen und den Standort synchronisieren. Bestehende Geräte werden beim Update nicht geändert.
+
 # 0.17.0
 
 Ersteinrichtung aus dem Hausplan mit Vorschau der technischen Vorgaben. Ausgewählte Plug- und Dimmerwerte nach Bestätigung anwenden und zurücklesen. Meldefrist für Rauchmelder bei der MQTT-Einrichtung verwenden. Rollladeneinstellungen weiter separat prüfen.
