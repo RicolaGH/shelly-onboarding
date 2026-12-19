@@ -1,3 +1,7 @@
+# 0.19.0
+
+Vor dem Schalten aktuelle HA-Zustände prüfen. Programmende per Leistungssensor erkennen und an ausgewählte Mobilgeräte melden. Einrichtung in der Hausautomatik vor Ort.
+
 # 0.18.0
 
 Hausautomatik mit Prüfung vor Ort, dynamischen Zielen, HA-Helfern, Dashboard und Rückkehr zur vorherigen Fassung. Vor Aktivierung alte Zeitpläne prüfen. Neue Leseberechtigung für die HA-Konfiguration zur optionalen, verschlüsselten Automationssicherung. Schlüssel separat verwahren. Zusätzlich vollständiges HA-Backup für Rechnerwechsel einrichten.
