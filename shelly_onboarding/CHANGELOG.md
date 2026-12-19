@@ -1,3 +1,7 @@
+# 0.16.0
+
+Shelly Plus Smoke V2. Alarm, Stummschaltung und Batterie als Momentaufnahme auslesen. Geplante HA-Meldefrist mit dem lokalen Einrichtungsauftrag vergleichen. Keine Änderung am Melder.
+
 # 0.15.0
 
 Pro Dimmer 1PM und 2PM mit Profil V2. Vorgaben je Kanal vergleichen und ausgewählte Dimm-, Timer- und Nachtwerte mit Sicherung und Rücklesen übertragen. Elektrische Grenzen bleiben unverändert.
