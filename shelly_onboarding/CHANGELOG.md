@@ -1,3 +1,7 @@
+# 0.14.2
+
+Im Rollladenvergleich lassen sich inaktive Details je Funktion aufklappen. Abweichungen und Prüfbedarf bleiben sichtbar. HA-Zuordnung und Hinweise stehen in eigenen Zeilen.
+
 # 0.14.1
 
 Rollladenprofil V2 mit gruppiertem Vergleich und einklappbaren Firmwarehinweisen. Bestehende HA-Zuordnungen vor Übertragung prüfen. Aktivierung der Hinderniserkennung separat bestätigen.
