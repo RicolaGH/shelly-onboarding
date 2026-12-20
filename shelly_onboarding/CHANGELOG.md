@@ -1,3 +1,7 @@
+# 0.22.0
+
+Schaltziele optional nachprüfen, Ziele der Weihnachtsbeleuchtung merken, automatische Stopps eingrenzen und fehlgeschlagene Push-Aufträge je Empfänger erneut versuchen. Archivgröße und Namensvorschläge in der Betriebsüberwachung.
+
 # 0.21.1
 
 Störungshistorie je Standort und Gerät mit Beginn, letzter gültiger HA-Meldung und Entwarnung. Für verschlüsselte Details den Diagnosecode der Zentrale 0.16.1 in der Betriebsüberwachung eintragen.
