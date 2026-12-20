@@ -1,3 +1,7 @@
+# 0.22.2
+
+Aktive Hinderniserkennung nach Prüfung auf beide Richtungen erweitern. Gesperrte Übertragung und Funktionsbestätigung zeigen den Grund direkt an.
+
 # 0.22.1
 
 Funktionsprüfung für zugeordnete Bestandsrollläden vor Ort bestätigen. Displays über + Gerät hinzufügen. Eigener Dialog für Standortverbindungen und Hilfetexte im Hausplan.
