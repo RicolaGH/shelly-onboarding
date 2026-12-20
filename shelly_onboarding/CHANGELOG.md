@@ -1,3 +1,7 @@
+# 0.22.3
+
+Funktionsprüfungen automatisch abgleichen und Übertragungsstatus anzeigen. Bereits bestätigte Bestandsrollläden einmal über GitHub abgleichen.
+
 # 0.22.2
 
 Aktive Hinderniserkennung nach Prüfung auf beide Richtungen erweitern. Gesperrte Übertragung und Funktionsbestätigung zeigen den Grund direkt an.
