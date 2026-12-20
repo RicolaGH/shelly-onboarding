@@ -1,3 +1,7 @@
+# 0.20.0
+
+Optionale Betriebsüberwachung mit dynamischem Bestand, Batteriegrenzen, Ersatz, Ausfallhinweisen, Updateübersicht und stündlichem Standortbericht. Unter Hausautomatik einrichten. Keine automatische Installation.
+
 # 0.19.0
 
 Vor dem Schalten aktuelle HA-Zustände prüfen. Programmende per Leistungssensor erkennen und an ausgewählte Mobilgeräte melden. Einrichtung in der Hausautomatik vor Ort.
