@@ -1,3 +1,7 @@
+# 0.22.1
+
+Funktionsprüfung für zugeordnete Bestandsrollläden vor Ort bestätigen. Displays über + Gerät hinzufügen. Eigener Dialog für Standortverbindungen und Hilfetexte im Hausplan.
+
 # 0.22.0
 
 Schaltziele optional nachprüfen, Ziele der Weihnachtsbeleuchtung merken, automatische Stopps eingrenzen und fehlgeschlagene Push-Aufträge je Empfänger erneut versuchen. Archivgröße und Namensvorschläge in der Betriebsüberwachung.
