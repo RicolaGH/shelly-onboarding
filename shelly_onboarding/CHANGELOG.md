@@ -1,3 +1,7 @@
+# 0.21.1
+
+Störungshistorie je Standort und Gerät mit Beginn, letzter gültiger HA-Meldung und Entwarnung. Für verschlüsselte Details den Diagnosecode der Zentrale 0.16.1 in der Betriebsüberwachung eintragen.
+
 # 0.21.0
 
 Betriebsüberwachung nach Geräten gruppiert. Optionale Diagnosen, Schutzalarme, gestaffelte Vorgaben und Gerätewechsel. Standortberichte auch bei Alarmwechsel und auf Abruf.
