@@ -1,3 +1,7 @@
+# 0.21.0
+
+Betriebsüberwachung nach Geräten gruppiert. Optionale Diagnosen, Schutzalarme, gestaffelte Vorgaben und Gerätewechsel. Standortberichte auch bei Alarmwechsel und auf Abruf.
+
 # 0.20.0
 
 Optionale Betriebsüberwachung mit dynamischem Bestand, Batteriegrenzen, Ersatz, Ausfallhinweisen, Updateübersicht und stündlichem Standortbericht. Unter Hausautomatik einrichten. Keine automatische Installation.
