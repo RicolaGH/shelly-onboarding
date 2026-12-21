@@ -1,3 +1,7 @@
+# 0.23.0
+
+Technische Standortvorgaben aus der Zentrale übernehmen und ihre Herkunft im Gerätevergleich melden. Nach dem Update einmal GitHub abgleichen.
+
 # 0.22.3
 
 Funktionsprüfungen automatisch abgleichen und Übertragungsstatus anzeigen. Bereits bestätigte Bestandsrollläden einmal über GitHub abgleichen.
