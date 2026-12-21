@@ -1,3 +1,7 @@
+# 0.24.0
+
+Ausstehende Änderungen im Hausplan anzeigen, zugeordnete Geräte nacheinander lesen und Ergebnisse an die Zentrale melden. Übertragungen einzeln prüfen und bestätigen.
+
 # 0.23.0
 
 Technische Standortvorgaben aus der Zentrale übernehmen und ihre Herkunft im Gerätevergleich melden. Nach dem Update einmal GitHub abgleichen.
