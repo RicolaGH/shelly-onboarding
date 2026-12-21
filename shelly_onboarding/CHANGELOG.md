@@ -1,3 +1,7 @@
+# 0.25.0
+
+Prüfklassen, Funktionsnachweise, Abnahme vor Ort und Verlauf. Nach dem Update den Standort abgleichen.
+
 # 0.24.0
 
 Ausstehende Änderungen im Hausplan anzeigen, zugeordnete Geräte nacheinander lesen und Ergebnisse an die Zentrale melden. Übertragungen einzeln prüfen und bestätigen.
