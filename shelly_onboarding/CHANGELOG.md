@@ -1,3 +1,7 @@
+# 0.30.1
+
+C4 · Der Gebäudeabgleich unterscheidet MQTT-Gerätekennungen von MAC-Adressen. Bereits eingerichtete Rollläden erneut abgleichen und die Bereichszuordnung in der Vorschau prüfen. Der Bestandsvergleich erkennt passende Kurz- und Langangaben der Firmware.
+
 # 0.30.0
 
 C4 · Etagen, Räume, Labels und bestehende Geräte nach dem GitHub-Abgleich im Hausplan mit Home Assistant abgleichen. Änderungen in der Vorschau bestätigen. Ausgebaute Geräte in der Betriebsüberwachung prüfen und archivieren.
