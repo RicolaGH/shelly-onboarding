@@ -1,3 +1,7 @@
+# 0.28.0
+
+C2 · Freigegebene Funktionen nach Raum mit Geräten, Kanälen, Automationswünschen und offenen Voraussetzungen anzeigen. Die Vorlagen bleiben in der Zentrale. Nach dem Update einmal GitHub abgleichen.
+
 # 0.27.0
 
 Shelly Dimmer Gen3 als Einkanalgerät für Licht im Hausplan, bei der Erkennung und beim Profilvergleich unterstützen. Nach dem Update einmal GitHub abgleichen.
