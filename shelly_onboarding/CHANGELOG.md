@@ -1,3 +1,7 @@
+# 0.30.2
+
+Unterbrochene Einrichtungen nach dem GitHub-Abgleich über die Ziel-IP wieder aufnehmen. Die App prüft MAC, Modell und Netz und bietet die reservierte Position an. Verwaiste Reservierungen lassen sich nach Prüfung einzeln freigeben. Die Werksadresse ist als Ziel-IP gesperrt.
+
 # 0.30.1
 
 C4 · Der Gebäudeabgleich unterscheidet MQTT-Gerätekennungen von MAC-Adressen. Bereits eingerichtete Rollläden erneut abgleichen und die Bereichszuordnung in der Vorschau prüfen. Der Bestandsvergleich erkennt passende Kurz- und Langangaben der Firmware.
