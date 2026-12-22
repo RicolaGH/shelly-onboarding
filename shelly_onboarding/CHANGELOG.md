@@ -1,3 +1,7 @@
+# 0.28.1
+
+C2 · Gemeinsame Aktoren mit Kanalbelegung anzeigen. Funktionen nach Raum und Typ gruppieren. Modellwünsche, fehlende Hardware und offene Automationsvoraussetzungen unterscheiden.
+
 # 0.28.0
 
 C2 · Freigegebene Funktionen nach Raum mit Geräten, Kanälen, Automationswünschen und offenen Voraussetzungen anzeigen. Die Vorlagen bleiben in der Zentrale. Nach dem Update einmal GitHub abgleichen.
