@@ -1,3 +1,7 @@
+# 0.30.0
+
+C4 · Etagen, Räume, Labels und bestehende Geräte nach dem GitHub-Abgleich im Hausplan mit Home Assistant abgleichen. Änderungen in der Vorschau bestätigen. Ausgebaute Geräte in der Betriebsüberwachung prüfen und archivieren.
+
 # 0.29.0
 
 C3 · Montage vor Ort mit Plan oder ohne Plan erfassen. Geräte zuordnen und Fotos am Standort sichern. Lokale Änderungen mit GitHub abgleichen. Vor einem Neustart der Planung zuerst die HA-App aktualisieren und synchronisieren.
