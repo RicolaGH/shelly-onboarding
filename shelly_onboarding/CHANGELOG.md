@@ -1,3 +1,7 @@
+# 0.27.0
+
+Shelly Dimmer Gen3 als Einkanalgerät für Licht im Hausplan, bei der Erkennung und beim Profilvergleich unterstützen. Nach dem Update einmal GitHub abgleichen.
+
 # 0.26.0
 
 Dauerhafte Raumfunktionen im Hausplan und in der Geräteprüfung anzeigen. Gründe für die Prüfklasse anzeigen. Nach dem Update einmal GitHub abgleichen.
