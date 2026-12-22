@@ -1,3 +1,7 @@
+# 0.26.0
+
+Dauerhafte Raumfunktionen im Hausplan und in der Geräteprüfung anzeigen. Gründe für die Prüfklasse anzeigen. Nach dem Update einmal GitHub abgleichen.
+
 # 0.25.0
 
 Prüfklassen, Funktionsnachweise, Abnahme vor Ort und Verlauf. Nach dem Update den Standort abgleichen.
