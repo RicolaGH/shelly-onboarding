@@ -1,3 +1,7 @@
+# 0.29.0
+
+C3 · Montage vor Ort mit Plan oder ohne Plan erfassen. Geräte zuordnen und Fotos am Standort sichern. Lokale Änderungen mit GitHub abgleichen. Vor einem Neustart der Planung zuerst die HA-App aktualisieren und synchronisieren.
+
 # 0.28.1
 
 C2 · Gemeinsame Aktoren mit Kanalbelegung anzeigen. Funktionen nach Raum und Typ gruppieren. Modellwünsche, fehlende Hardware und offene Automationsvoraussetzungen unterscheiden.
