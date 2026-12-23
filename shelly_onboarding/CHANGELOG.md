@@ -1,3 +1,7 @@
+# 0.31.0
+
+C5 · Einrichten, Gerätebestand, Prüfungen und Verwaltung mit Standortübersicht, MAC-Suche, Filtern und kompaktem Abschluss für die Serieninbetriebnahme.
+
 # 0.30.3
 
 Fortschritt und Einrichtungszeit je Gerät bis zur Automationsauswahl. Der Verlauf zeigt die Dauer neuer Einrichtungen. Beim WLAN-Beitritt wartet die App auf eine gültige DHCP-Adresse und ignoriert vorläufige Adressen.
