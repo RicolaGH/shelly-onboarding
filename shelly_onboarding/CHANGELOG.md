@@ -1,3 +1,7 @@
+# 0.35.0
+
+Geführte Plug-Prüfung mit Schaltfreigabe, Leistung, HA-Vergleich, Tastererkennung und gemeinsamer Abnahme. Inaktive Einstellungen sind eingeklappt. Fehlende HA-Geräteräume eindeutig zuordnen und die lokale Weihnachtsregel direkt am Plug prüfen.
+
 # 0.34.1
 
 Shelly Plus Smoke speichert technische Sensornamen mit umgeschriebenen Umlauten. Bereits passende Namen bleiben gültig. Die Suche nach weiteren Firmwareupdates benötigt weniger Geräteabfragen und wiederholt bei einer Zeitüberschreitung nur die Abfrage.
