@@ -1,3 +1,7 @@
+# 0.32.1
+
+Technische Geräte- und Kanalnamen mit aufgelösten Umlauten schreiben und prüfen. Offene Aufträge über Fortsetzen reparieren. Anzeigenamen, Plan und MQTT-Prefix bleiben erhalten.
+
 # 0.32.0
 
 C6 · Eigene Shellys einzeln oder als Serie vorbereiten und später einer freien Hausplanposition zuordnen. Tastererkennung und bestätigte Signale je nach Gerät und Betriebsart. Bei offenen Einrichtungen die Abweichungen vom Hausplan anzeigen und ohne erneute Übertragung prüfen.
