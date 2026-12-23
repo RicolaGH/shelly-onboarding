@@ -1,3 +1,7 @@
+# 0.32.0
+
+C6 · Eigene Shellys einzeln oder als Serie vorbereiten und später einer freien Hausplanposition zuordnen. Tastererkennung und bestätigte Signale je nach Gerät und Betriebsart. Bei offenen Einrichtungen die Abweichungen vom Hausplan anzeigen und ohne erneute Übertragung prüfen.
+
 # 0.31.0
 
 C5 · Einrichten, Gerätebestand, Prüfungen und Verwaltung mit Standortübersicht, MAC-Suche, Filtern und kompaktem Abschluss für die Serieninbetriebnahme.
