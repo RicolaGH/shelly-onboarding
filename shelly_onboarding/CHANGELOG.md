@@ -1,3 +1,7 @@
+# 0.30.3
+
+Fortschritt und Einrichtungszeit je Gerät bis zur Automationsauswahl. Der Verlauf zeigt die Dauer neuer Einrichtungen. Beim WLAN-Beitritt wartet die App auf eine gültige DHCP-Adresse und ignoriert vorläufige Adressen.
+
 # 0.30.2
 
 Unterbrochene Einrichtungen nach dem GitHub-Abgleich über die Ziel-IP wieder aufnehmen. Die App prüft MAC, Modell und Netz und bietet die reservierte Position an. Verwaiste Reservierungen lassen sich nach Prüfung einzeln freigeben. Die Werksadresse ist als Ziel-IP gesperrt.
