@@ -1,3 +1,7 @@
+# 0.34.0
+
+Geführte Prüfung für Shelly Plus Smoke. Stabile Firmware prüfen und auf Wunsch aktualisieren, Hausplannamen übernehmen und Batterie prüfen. Der Diagnosesensor „Letzter Tastentest“ zeigt die MQTT-Rückmeldung in Home Assistant. Lokale Signale und Abnahme werden getrennt vom Rauchalarm dokumentiert.
+
 # 0.33.2
 
 Nach bestätigtem Eingangstausch die erkannten Wandtaster übernehmen. Eine übereinstimmende Endlage genügt für den Positionsabgleich. Funktion und Vor-Ort-Abnahme gemeinsam bestätigen oder getrennt abschließen. Bisherige Prüfprotokolle bleiben erhalten.
