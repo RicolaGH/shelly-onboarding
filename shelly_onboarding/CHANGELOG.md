@@ -1,3 +1,7 @@
+# 0.35.1
+
+Plug-Einstellungen im Geräteformular und unter „Erweitert“ abgleichen. Gerätewerte haben Vorrang vor geerbten Standards. Die Vorschau zeigt Quellen und sperrt die Einrichtung bei widersprüchlichen Einzelvorgaben.
+
 # 0.35.0
 
 Geführte Plug-Prüfung mit Schaltfreigabe, Leistung, HA-Vergleich, Tastererkennung und gemeinsamer Abnahme. Inaktive Einstellungen sind eingeklappt. Fehlende HA-Geräteräume eindeutig zuordnen und die lokale Weihnachtsregel direkt am Plug prüfen.
