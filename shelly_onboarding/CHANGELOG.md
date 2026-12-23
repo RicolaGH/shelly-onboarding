@@ -1,3 +1,7 @@
+# 0.34.1
+
+Shelly Plus Smoke speichert technische Sensornamen mit umgeschriebenen Umlauten. Bereits passende Namen bleiben gültig. Die Suche nach weiteren Firmwareupdates benötigt weniger Geräteabfragen und wiederholt bei einer Zeitüberschreitung nur die Abfrage.
+
 # 0.34.0
 
 Geführte Prüfung für Shelly Plus Smoke. Stabile Firmware prüfen und auf Wunsch aktualisieren, Hausplannamen übernehmen und Batterie prüfen. Der Diagnosesensor „Letzter Tastentest“ zeigt die MQTT-Rückmeldung in Home Assistant. Lokale Signale und Abnahme werden getrennt vom Rauchalarm dokumentiert.
