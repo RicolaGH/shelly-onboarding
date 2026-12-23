@@ -1,3 +1,7 @@
+# 0.36.1
+
+Nach der Einrichtung aus dem Hausplan startet der GitHub-Abgleich automatisch. Wassermelder können bei passender lokaler Zuordnung direkt geprüft werden.
+
 # 0.36.0
 
 C11 · Shelly Flood S Gen4 und Flood Gen4 aus dem Hausplan einrichten. Geführte Prüfung von Firmware, Batterie, Wasseralarm und Trockenmeldung in Home Assistant mit Testnachricht und gemeinsamer Abnahme.
