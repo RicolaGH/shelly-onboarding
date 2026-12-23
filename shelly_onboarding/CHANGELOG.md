@@ -1,3 +1,7 @@
+# 0.36.0
+
+C11 · Shelly Flood S Gen4 und Flood Gen4 aus dem Hausplan einrichten. Geführte Prüfung von Firmware, Batterie, Wasseralarm und Trockenmeldung in Home Assistant mit Testnachricht und gemeinsamer Abnahme.
+
 # 0.35.2
 
 Programmende melden · Testnachricht an die gespeicherte Gruppe senden oder einen Programmablauf mit Testwerten simulieren. Die Simulation berücksichtigt Ruhezeit und Anlagenstopp. Laufende Programme bleiben unverändert.
