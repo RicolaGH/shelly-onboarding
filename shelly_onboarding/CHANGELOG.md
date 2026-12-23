@@ -1,3 +1,7 @@
+# 0.33.2
+
+Nach bestätigtem Eingangstausch die erkannten Wandtaster übernehmen. Eine übereinstimmende Endlage genügt für den Positionsabgleich. Funktion und Vor-Ort-Abnahme gemeinsam bestätigen oder getrennt abschließen. Bisherige Prüfprotokolle bleiben erhalten.
+
 # 0.33.1
 
 Rollladenprüfung ohne zusätzliche Browserdialoge. Kalibrierungsabbrüche mit Ursache, gestoppter Zeit, getrennten Laufzeiten und gezieltem Wiederanlauf anzeigen. Fahr- und Restleistung bei beobachteten Fahrten vergleichen und bei ausreichenden Messwerten eine gerätespezifische Stillstandsschwelle vorschlagen. Wartezeiten nach Einrichtungsfehlern separat ausweisen.
