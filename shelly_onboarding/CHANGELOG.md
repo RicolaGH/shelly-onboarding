@@ -1,3 +1,7 @@
+# 0.33.1
+
+Rollladenprüfung ohne zusätzliche Browserdialoge. Kalibrierungsabbrüche mit Ursache, gestoppter Zeit, getrennten Laufzeiten und gezieltem Wiederanlauf anzeigen. Fahr- und Restleistung bei beobachteten Fahrten vergleichen und bei ausreichenden Messwerten eine gerätespezifische Stillstandsschwelle vorschlagen. Wartezeiten nach Einrichtungsfehlern separat ausweisen.
+
 # 0.33.0
 
 Geführte Rollladenprüfung für direkt zugeordnete Shelly 2PM Gen4 mit beaufsichtigtem Richtungsimpuls, Wandtastererkennung, bestätigter Korrektur, Kalibrierung, Stopp und Positionsvergleich mit Home Assistant. Enthält die Namenskorrektur aus 0.32.1.
