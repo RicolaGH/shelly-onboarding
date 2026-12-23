@@ -1,3 +1,7 @@
+# 0.35.2
+
+Programmende melden · Testnachricht an die gespeicherte Gruppe senden oder einen Programmablauf mit Testwerten simulieren. Die Simulation berücksichtigt Ruhezeit und Anlagenstopp. Laufende Programme bleiben unverändert.
+
 # 0.35.1
 
 Plug-Einstellungen im Geräteformular und unter „Erweitert“ abgleichen. Gerätewerte haben Vorrang vor geerbten Standards. Die Vorschau zeigt Quellen und sperrt die Einrichtung bei widersprüchlichen Einzelvorgaben.
