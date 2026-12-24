@@ -1,3 +1,7 @@
+# 0.41.0
+
+C13.2 · Mehrkanalgeräte in der Zentrale 0.37.0 planen, in HA kanalweise korrigieren und vor Ort prüfen. Vor der Planung GitHub abgleichen.
+
 # 0.40.1
 
 C13.1 · Entitäts-IDs vor der Korrektur prüfen und umbenennen. Neue MQTT-Pfade verwenden Etagenkürzel. Freie Positionen bei Bedarf im Hausplan kürzen.
