@@ -1,3 +1,7 @@
+# 0.40.1
+
+C13.1 · Entitäts-IDs vor der Korrektur prüfen und umbenennen. Neue MQTT-Pfade verwenden Etagenkürzel. Freie Positionen bei Bedarf im Hausplan kürzen.
+
 # 0.40.0
 
 C13.1 · Falsche Gerätezuordnung im Gerätebestand korrigieren. Freies Ziel prüfen, mit MAC bestätigen und nach der Umstellung erneut vor Ort prüfen.
