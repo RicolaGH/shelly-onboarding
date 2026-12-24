@@ -1,3 +1,7 @@
+# 0.38.0
+
+C13 · Geführte Dimmerprüfung mit Kalibrierung, Wandtaster, Dimmrichtung, Flackerprüfung und Helligkeitsvergleich je Kanal. Gemeinsame Abnahme. MQTT-Licht und Taster eindeutig zuordnen, inaktive Werte ausblenden und Verhalten nach Stromausfall gezielt übertragen.
+
 # 0.37.0
 
 C12 · Shelly Pro 1PM über WLAN oder LAN einrichten. Geführte Prüfung von Schaltausgang, Leistung, Raum und Home Assistant. Ziel der Weihnachtsbeleuchtung je Ausgang prüfen und vor Ort bestätigen.
