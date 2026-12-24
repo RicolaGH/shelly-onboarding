@@ -1,3 +1,7 @@
+# 0.40.0
+
+C13.1 · Falsche Gerätezuordnung im Gerätebestand korrigieren. Freies Ziel prüfen, mit MAC bestätigen und nach der Umstellung erneut vor Ort prüfen.
+
 # 0.39.0
 
 C12.1 · Pro 1PM · SW1 und SW2 getrennt planen, Relaismodus und Sperre vergleichen. Gerätewerte in den Entwurf übernehmen oder ausgewählte Vorgaben übertragen. Belegte Eingänge vor Ort prüfen.
