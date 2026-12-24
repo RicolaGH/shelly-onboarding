@@ -1,3 +1,7 @@
+# 0.39.0
+
+C12.1 · Pro 1PM · SW1 und SW2 getrennt planen, Relaismodus und Sperre vergleichen. Gerätewerte in den Entwurf übernehmen oder ausgewählte Vorgaben übertragen. Belegte Eingänge vor Ort prüfen.
+
 # 0.38.2
 
 C12 · Der Shelly Pro 1PM mit der Modellkennung SPSW-201PE15UL wird bei der Einrichtung erkannt. Offene Aufträge lassen sich fortsetzen.
