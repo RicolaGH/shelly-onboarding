@@ -1,3 +1,7 @@
+# 0.38.1
+
+C13 · Nach einer unterbrochenen Dimmerkalibrierung ist ein bestätigter Neustart der Kalibrierung möglich. Der Assistent prüft alle Kanäle und den Anlagenstopp, erklärt Sperrgründe und zeigt Fortschritt und Ergebnis an. Schutzfehler bleiben gesperrt.
+
 # 0.38.0
 
 C13 · Geführte Dimmerprüfung mit Kalibrierung, Wandtaster, Dimmrichtung, Flackerprüfung und Helligkeitsvergleich je Kanal. Gemeinsame Abnahme. MQTT-Licht und Taster eindeutig zuordnen, inaktive Werte ausblenden und Verhalten nach Stromausfall gezielt übertragen.
