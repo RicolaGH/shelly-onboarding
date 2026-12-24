@@ -1,3 +1,7 @@
+# 0.37.0
+
+C12 · Shelly Pro 1PM über WLAN oder LAN einrichten. Geführte Prüfung von Schaltausgang, Leistung, Raum und Home Assistant. Ziel der Weihnachtsbeleuchtung je Ausgang prüfen und vor Ort bestätigen.
+
 # 0.36.1
 
 Nach der Einrichtung aus dem Hausplan startet der GitHub-Abgleich automatisch. Wassermelder können bei passender lokaler Zuordnung direkt geprüft werden.
