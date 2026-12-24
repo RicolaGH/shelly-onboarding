@@ -1,3 +1,7 @@
+# 0.38.2
+
+C12 · Der Shelly Pro 1PM mit der Modellkennung SPSW-201PE15UL wird bei der Einrichtung erkannt. Offene Aufträge lassen sich fortsetzen.
+
 # 0.38.1
 
 C13 · Nach einer unterbrochenen Dimmerkalibrierung ist ein bestätigter Neustart der Kalibrierung möglich. Der Assistent prüft alle Kanäle und den Anlagenstopp, erklärt Sperrgründe und zeigt Fortschritt und Ergebnis an. Schutzfehler bleiben gesperrt.
