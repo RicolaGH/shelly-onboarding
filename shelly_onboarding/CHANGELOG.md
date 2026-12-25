@@ -1,3 +1,7 @@
+# 0.42.0
+
+C13.3–C13.7 · Standort-PIN und Änderungen vor Ort. Zentrale 0.38.0 erforderlich. GitHub abgleichen, PIN im Windows-Hausplan setzen, erneut abgleichen. Anmeldung über HTTPS.
+
 # 0.41.0
 
 C13.2 · Mehrkanalgeräte in der Zentrale 0.37.0 planen, in HA kanalweise korrigieren und vor Ort prüfen. Vor der Planung GitHub abgleichen.
