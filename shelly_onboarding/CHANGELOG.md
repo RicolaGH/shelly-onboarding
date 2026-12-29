@@ -1,3 +1,7 @@
+# 0.43.0
+
+C13.8 · Änderungen je Gerät prüfen, gemeinsam wiederherstellen oder zurückstellen. Neu vergleichen aktualisiert die Prüfzeit auch bei gleichem Ergebnis. Für Sammelaufträge aus Windows Zentrale 0.39.0 verwenden.
+
 # 0.42.0
 
 C13.3–C13.7 · Standort-PIN und Änderungen vor Ort. Zentrale 0.38.0 erforderlich. GitHub abgleichen, PIN im Windows-Hausplan setzen, erneut abgleichen. Anmeldung über HTTPS.
