@@ -1,3 +1,7 @@
+# 0.45.0
+
+C13.10 · Bedienraum, Anzeigename und Labels im Installateurmodus direkt bearbeiten. Doppelte Entitäts-IDs separat nach Verweisprüfung bereinigen. Kompakte Labelauswahl und Vorschau der Änderungen. Offene Kanalvorschläge vorher abschließen oder zurückziehen. Windows-Zentrale 0.41.0.
+
 # 0.44.0
 
 C13.9 · MQTT-Namen bereinigen, Montageort und Bedienraum getrennt prüfen, Labels zurücklesen. Im Installateurmodus neu vergleichen und Standortkorrekturen nach Vorschau auswählen. Windows-Zentrale 0.40.0.
