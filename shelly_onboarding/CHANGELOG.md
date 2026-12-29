@@ -1,3 +1,7 @@
+# 0.44.0
+
+C13.9 · MQTT-Namen bereinigen, Montageort und Bedienraum getrennt prüfen, Labels zurücklesen. Im Installateurmodus neu vergleichen und Standortkorrekturen nach Vorschau auswählen. Windows-Zentrale 0.40.0.
+
 # 0.43.0
 
 C13.8 · Änderungen je Gerät prüfen, gemeinsam wiederherstellen oder zurückstellen. Neu vergleichen aktualisiert die Prüfzeit auch bei gleichem Ergebnis. Für Sammelaufträge aus Windows Zentrale 0.39.0 verwenden.
