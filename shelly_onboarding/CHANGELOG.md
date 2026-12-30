@@ -1,3 +1,7 @@
+# 0.49.0
+
+C13.14 · Abnahme und technische Nachprüfung getrennt. Rauchmelder beim Aufwachen automatisch vergleichen. Terminentscheidung und Gründe im Abnahmebericht. GitHub abgleichen und unter Vor Ort neu vergleichen. Passend zur Windows-Zentrale 0.45.0.
+
 # 0.48.0
 
 C13.13 · Dauerhafte Prüfnachweise mit Historie, technischem Vergleich und Vor-Ort-Terminen. Frühere Bestätigungen bleiben nachvollziehbar. Nach dem Update GitHub abgleichen und unter Vor Ort neu vergleichen. Passend zur Windows-Zentrale 0.44.0.
