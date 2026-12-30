@@ -1,3 +1,7 @@
+# 0.48.0
+
+C13.13 · Dauerhafte Prüfnachweise mit Historie, technischem Vergleich und Vor-Ort-Terminen. Frühere Bestätigungen bleiben nachvollziehbar. Nach dem Update GitHub abgleichen und unter Vor Ort neu vergleichen. Passend zur Windows-Zentrale 0.44.0.
+
 # 0.47.0
 
 C13.12 · Standortabnahme nach Gerät und Funktion, Hintergrundprüfungen separat, Nachrüstung und Defektstatus, direkte Bearbeitung und verständliche Labelnamen. Nach dem Update GitHub abgleichen und unter Vor Ort neu vergleichen. Passend zur Windows-Zentrale 0.43.0.
