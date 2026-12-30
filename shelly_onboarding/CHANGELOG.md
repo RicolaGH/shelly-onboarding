@@ -1,3 +1,7 @@
+# 0.46.0
+
+C13.11 · Automatische Plausibilitätsprüfung und Abnahmebericht mit offenen Funktionsprüfungen, Sicherheitslabels und fehlenden HA-Rückmeldungen. Labels alphabetisch sortiert. GitHub abgleichen und unter Vor Ort neu vergleichen. Sammelbearbeitung im Hausplan der Windows-Zentrale 0.42.0.
+
 # 0.45.0
 
 C13.10 · Bedienraum, Anzeigename und Labels im Installateurmodus direkt bearbeiten. Doppelte Entitäts-IDs separat nach Verweisprüfung bereinigen. Kompakte Labelauswahl und Vorschau der Änderungen. Offene Kanalvorschläge vorher abschließen oder zurückziehen. Windows-Zentrale 0.41.0.
