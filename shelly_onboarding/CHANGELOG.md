@@ -1,3 +1,7 @@
+# 0.47.0
+
+C13.12 · Standortabnahme nach Gerät und Funktion, Hintergrundprüfungen separat, Nachrüstung und Defektstatus, direkte Bearbeitung und verständliche Labelnamen. Nach dem Update GitHub abgleichen und unter Vor Ort neu vergleichen. Passend zur Windows-Zentrale 0.43.0.
+
 # 0.46.0
 
 C13.11 · Automatische Plausibilitätsprüfung und Abnahmebericht mit offenen Funktionsprüfungen, Sicherheitslabels und fehlenden HA-Rückmeldungen. Labels alphabetisch sortiert. GitHub abgleichen und unter Vor Ort neu vergleichen. Sammelbearbeitung im Hausplan der Windows-Zentrale 0.42.0.
