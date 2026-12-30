@@ -1,3 +1,7 @@
+# 0.50.0
+
+C13.15 · Unter Verwaltung im Installateurmodus Zugänge und Laufzeiten prüfen. Der Standortabgleich warnt vor Ablauf. Neuen Standortzugang vor dem Wechsel testen. Zugangsdaten bleiben beim Update unverändert. Passend zur Windows-Zentrale 0.46.0.
+
 # 0.49.0
 
 C13.14 · Abnahme und technische Nachprüfung getrennt. Rauchmelder beim Aufwachen automatisch vergleichen. Terminentscheidung und Gründe im Abnahmebericht. GitHub abgleichen und unter Vor Ort neu vergleichen. Passend zur Windows-Zentrale 0.45.0.
